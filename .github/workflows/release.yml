@@ -26,7 +26,8 @@ jobs:
       - run: uv build --no-sources
       # The wheel installs with its dependencies, laplacekit and its plugins from PyPI, on the
       # oldest and the newest Python laplacekit-bayesopt supports. Torch comes from its CPU
-      # index.
+      # index. So release a laplacekit that this version supports first. `uv build` made the
+      # wheel from the sdist, so this checks both.
       - run: |
           oldest=$(sed -n 's/^requires-python = ">=\(.*\)"$/\1/p' pyproject.toml)
           for python in "$oldest" 3.14; do

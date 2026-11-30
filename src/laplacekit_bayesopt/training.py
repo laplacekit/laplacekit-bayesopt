@@ -15,6 +15,7 @@ from typing import Any, Protocol, runtime_checkable
 
 import torch
 from torch import Tensor, nn
+from typing_extensions import TypeAliasType
 
 import laplacekit as lk
 from laplacekit.core import HessianApprox, LaplacePosterior, Prior, Subset
@@ -25,7 +26,9 @@ __all__ = ["OnlineMarglik", "PosthocMarglik", "Trainer"]
 _FIT_BATCH = 256
 """Examples per batch in the Laplace fit after training."""
 
-type _BuiltinPrior = lk.priors.Isotropic | lk.priors.Layerwise | lk.priors.Diagonal
+_BuiltinPrior = TypeAliasType(
+    "_BuiltinPrior", lk.priors.Isotropic | lk.priors.Layerwise | lk.priors.Diagonal
+)
 
 
 @runtime_checkable

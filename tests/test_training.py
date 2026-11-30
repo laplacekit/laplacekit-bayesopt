@@ -73,9 +73,7 @@ def test_fixed_noise_is_kept_and_the_prior_is_tuned(data1):
 
 
 def _with_prec(post, prec):
-    import copy
-
-    return copy.replace(post, prior=copy.replace(post.prior, prior_precision=prec))
+    return lk.replace(post, prior=lk.replace(post.prior, prior_precision=prec))
 
 
 @pytest.mark.parametrize("var", [0.0, -1.0, math.inf, math.nan])

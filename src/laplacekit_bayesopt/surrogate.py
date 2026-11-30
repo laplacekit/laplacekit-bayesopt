@@ -8,7 +8,6 @@ Gaussian, and `LaplaceBNNSurrogate.condition_on_observations` conditions it on n
 GP would, without training.
 """
 
-import copy
 import dataclasses
 from collections.abc import Callable
 from typing import Any, Self, cast
@@ -283,7 +282,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         self.laplace_posterior = post
         # The same posterior, with a model that takes a set of points [q, d] as one input:
         # its per-input covariance is then the joint covariance over the q points.
-        self._sets = copy.replace(post, model=ModelFn(_on_sets(post.model), post.model.module))
+        self._sets = lk.replace(post, model=ModelFn(_on_sets(post.model), post.model.module))
         self.train_X = train_X
         self.train_Y = train_Y
         self._conditioning = conditioning

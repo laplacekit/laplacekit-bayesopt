@@ -1,0 +1,62 @@
+name: release
+# A manual run builds and smoke-tests the package, and publishes nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Tags look like `1.1`, with no `v`: the tag must equal the version in pyproject.toml.
+      - if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          if [ "$version" != "$TAG" ]; then
+            echo "::error file=pyproject.toml::Release tag $TAG does not match version $version."
+            exit 1
+          fi
+      # Without `tool.uv.sources`, as an install from PyPI resolves.
+      - run: uv build --no-sources
+      # The wheel installs with its dependencies, laplacekit and its plugins from PyPI, on the
+      # oldest and the newest Python laplacekit-bayesopt supports. Torch comes from its CPU
+      # index. So release a laplacekit that this version supports first. `uv build` made the
+      # wheel from the sdist, so this checks both.
+      - run: |
+          oldest=$(sed -n 's/^requires-python = ">=\(.*\)"$/\1/p' pyproject.toml)
+          for python in "$oldest" 3.14; do
+            uv venv --python "$python" "smoke-$python"
+            uv pip install --python "smoke-$python" --torch-backend cpu dist/*.whl
+            "smoke-$python/bin/python" -c '
+          import laplacekit as lk
+          report = lk.health()
+          print(report)
+          assert report.ok
+          assert "laplacekit_bayesopt" in report.packages, sorted(report.packages)
+          '
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  # Trusted publishing: PyPI trusts this workflow in the `pypi` environment. No token.
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

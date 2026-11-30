@@ -60,5 +60,5 @@ def _installed(dist: str) -> lk.HealthCheck:
         return lk.HealthCheck(dist, "error", "not installed (required)")
 
 
-plugin = lk.Plugin(supports=">=0.1a0,<0.2", health=health)
+plugin = lk.Plugin(supports=">=1.0,<2", health=health)
 """The record behind the `laplacekit.plugins` entry point."""

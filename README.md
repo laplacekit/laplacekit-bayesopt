@@ -1,6 +1,6 @@
 # laplacekit-bayesopt
 
-A <code><b>laplacekit</b></code> plugin for Bayesian optimization (BO) with [BoTorch](https://botorch.org).
+A <code><b>laplacekit</b></code>-based library for Bayesian optimization (BO) with [BoTorch](https://botorch.org).
 Essentially, a drop-in alternative for Gaussian process (GP) surrogates.
 Here, the surrogate is a [Laplace-approximated Bayesian neural network (BNN)](https://openreview.net/forum?id=gDcaUj4Myhn).
 

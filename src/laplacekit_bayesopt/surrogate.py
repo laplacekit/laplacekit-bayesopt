@@ -9,6 +9,7 @@ GP would, without training.
 """
 
 import dataclasses
+import warnings
 from collections.abc import Callable
 from typing import Any, Self, cast
 
@@ -126,6 +127,38 @@ def _on_sets(model: ModelFn) -> Callable[[Params, Inputs], Outputs]:
     return forward
 
 
+_CONSTANT = 1e-6
+"""Below this spread of the fitted mean, relative to the outcomes', the network is constant."""
+
+
+def _warn_if_constant(post: LaplacePosterior[Any, Any, lk.Gaussian], X: Tensor, Y: Tensor) -> None:
+    """Warn when the trained network predicts one value although the outcomes vary."""
+
+    if X.shape[0] < 2:
+        return
+
+    spread = Y.detach().std(0)
+
+    if not bool((spread > 0).any()):
+        return
+
+    with torch.no_grad():
+        mean = torch.as_tensor(post.model(post.mean, X))
+
+    if bool((mean.std(0) <= _CONSTANT * spread).all()):
+        warnings.warn(
+            "LaplaceBNNSurrogate: the trained network's mean is the same at every training "
+            "input, so the surrogate explains the outcomes as noise (noise variance "
+            f"{float(post.likelihood.sigma.reshape(()) ** 2):.3g} in the transformed space), "
+            "and acquisition functions get no signal from its mean. OnlineMarglik does this "
+            "often at small "
+            "n, since its marginal-likelihood steps shrink the weights to zero; "
+            "PosthocMarglik, or a smaller lr, usually avoids it",
+            UserWarning,
+            stacklevel=3,
+        )
+
+
 def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
     if not isinstance(post, LaplacePosterior):
         raise StructureError(
@@ -237,6 +270,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
 
         noise = None if Yvar is None or given is None else _noise_variance(Yvar, given)
         post = _check_posterior(trainer(net, X_tf, Y_tf, train_Yvar=noise))
+        _warn_if_constant(post, X_tf, Y_tf)
         self._setup(post, train_X, train_Y, input_transform, outcome_transform, None)
 
     @classmethod

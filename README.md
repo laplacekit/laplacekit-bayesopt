@@ -80,7 +80,7 @@ model = LaplaceBNNSurrogate(make_net(), train_X, train_Y, trainer=trainer)
 
 > [!NOTE]
 > On a small noise-free problem, the marginal likelihood tends to explain part of the outcomes as noise, so the default surrogate is wide rather than overconfident.
-> A small fixed `train_Yvar`, or `subset=lk.subsets.last_layer`, takes that noise away but can leave far too little uncertainty for the acquisition.
+> Two settings can leave far too little uncertainty for the acquisition: a small fixed `train_Yvar`, which takes that noise away, and `subset=lk.subsets.last_layer`, with which the tuned noise came out hundreds of times smaller.
 > On Hartmann6 with 15 points, both gave posterior standard deviations 15 to 40 times smaller than the test error.
 
 ## Example Usages

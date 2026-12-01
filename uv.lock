@@ -179,8 +179,8 @@ wheels = [
 
 [[package]]
 name = "laplacekit"
-version = "1.0.0"
-source = { git = "https://github.com/laplacekit/laplacekit?branch=main#ddadc7e57c8b1179481e7cdcd8ea4b581819d71d" }
+version = "1.1.0"
+source = { git = "https://github.com/laplacekit/laplacekit?branch=main#2dcdeab880cc8b2ac5c19d1ba47f6a5076ee9d03" }
 dependencies = [
     { name = "curvlinops-for-pytorch" },
     { name = "packaging" },
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "laplacekit-bayesopt"
-version = "1.0.2"
+version = "1.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "botorch" },
@@ -226,8 +226,8 @@ dev = [
 
 [[package]]
 name = "laplacekit-marglik"
-version = "1.0.0"
-source = { git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fmarglik&branch=main#ddadc7e57c8b1179481e7cdcd8ea4b581819d71d" }
+version = "1.1.0"
+source = { git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fmarglik&branch=main#2dcdeab880cc8b2ac5c19d1ba47f6a5076ee9d03" }
 dependencies = [
     { name = "laplacekit" },
 ]

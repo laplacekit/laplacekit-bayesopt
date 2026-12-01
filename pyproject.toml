@@ -1,6 +1,6 @@
 [project]
 name = "laplacekit-bayesopt"
-version = "1.0.2"
+version = "1.1.0"
 description = "Bayesian optimization with laplacekit: Laplace-approximated neural networks as BoTorch surrogates"
 readme = "README.md"
 authors = [{ name = "Agustinus Kristiadi", email = "agustinus@kristia.de" }]
@@ -15,8 +15,8 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "laplacekit>=1.0,<2",
-  "laplacekit-marglik>=1.0,<2",
+  "laplacekit>=1.1,<2",
+  "laplacekit-marglik>=1.1,<2",
   "botorch>=0.16",
   "gpytorch>=1.14",
   "typing-extensions>=4.12",

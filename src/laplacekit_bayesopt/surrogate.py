@@ -24,13 +24,12 @@ from gpytorch.distributions import MultitaskMultivariateNormal, MultivariateNorm
 from linear_operator.operators import DenseLinearOperator
 from linear_operator.utils.cholesky import psd_safe_cholesky
 from torch import Tensor, nn
+from torch.func import jacrev, vmap
 
 import laplacekit as lk
 from laplacekit.core import (
-    Inputs,
+    HasCovMany,
     LaplacePosterior,
-    ModelFn,
-    Outputs,
     Params,
     StructureError,
 )
@@ -114,16 +113,9 @@ def _expand(t: Tensor, batch: torch.Size) -> Tensor:
     return t.expand(*batch, *t.shape[-2:])
 
 
-def _on_sets(model: ModelFn) -> Callable[[Params, Inputs], Outputs]:
-    """The model on sets of points: `[*s, q, d]` inputs to `[*s, q, m]` outputs."""
-
-    def forward(params: Params, inputs: Inputs) -> Outputs:
-        x = cast(Tensor, inputs)  # `_joint` passes a tensor
-        out = torch.as_tensor(model(params, x.reshape(-1, x.shape[-1])))
-
-        return out.reshape(*x.shape[:-1], *out.shape[1:])
-
-    return forward
+_JACOBIAN_ENTRIES = 2**22
+"""Most entries of the Jacobian rows (and as many of their product with the covariance)
+that `_joint` holds at once, unless one set of points alone needs more."""
 
 
 def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
@@ -280,9 +272,11 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         conditioning: _Conditioning | None,
     ) -> None:
         self.laplace_posterior = post
-        # The same posterior, with a model that takes a set of points [q, d] as one input:
-        # its per-input covariance is then the joint covariance over the q points.
-        self._sets = lk.replace(post, model=ModelFn(_on_sets(post.model), post.model.module))
+
+        # A submodule, so parameters(), state_dict() and to() reach the network.
+        if post.model.module is not None:
+            self.net = post.model.module
+
         self.train_X = train_X
         self.train_Y = train_Y
         self._conditioning = conditioning
@@ -312,6 +306,37 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         )
 
         return new
+
+    def _apply(self, fn: Callable[[Tensor], Tensor], recurse: bool = True) -> Self:
+        """Convert the network and transforms, then the posterior and the data, with `fn`.
+
+        `to()`, `double()` and the like call it. The posterior's tensors follow the
+        network, and its version counters are taken anew, since the conversion replaces
+        the network's parameters.
+        """
+
+        super()._apply(fn, recurse)
+
+        def move(t: Any) -> Any:
+            return fn(t) if isinstance(t, Tensor) else t
+
+        post = lk.core.tree_map(move, self.laplace_posterior)
+        post = lk.replace(post, versions=lk.core.param_versions(post.model, post.mean))
+        cond = self._conditioning
+
+        if cond is not None:
+            cond = _Conditioning(fn(cond.X), fn(cond.Y), fn(cond.noise))
+
+        self._setup(
+            post,
+            fn(self.train_X),
+            fn(self.train_Y),
+            getattr(self, "input_transform", None),
+            getattr(self, "outcome_transform", None),
+            cond,
+        )
+
+        return self
 
     @property
     def num_outputs(self) -> int:
@@ -351,19 +376,50 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         """
 
         batch, q, m = X.shape[:-2], X.shape[-2], self.num_outputs
-        sets = X.reshape(-1, q, X.shape[-1])
-        out = lk.predict_outputs(self._sets, sets, n_samples="exact")
-        mean = torch.as_tensor(out.mean)
+        post = self.laplace_posterior
+        post.check_versions()
 
-        if mean.shape[1:] != (q, m):
+        points = X.reshape(-1, X.shape[-1])
+        mean = torch.as_tensor(post.model(post.mean, points))
+
+        if mean.shape[1:] != (m,):
             raise StructureError(
                 f"the network must map inputs [N, d] to outputs [N, {m}], got outputs of shape "
-                f"{tuple(mean.shape[1:])} for {q} inputs"
+                f"{tuple(mean.shape)} for {points.shape[0]} inputs"
             )
 
-        cov = out.cov.per_input()
+        # The network maps points independently, so the Jacobian of a set is its points'
+        # Jacobians stacked, and the covariance of a set is J Σ Jᵀ over them. Sets go in
+        # groups, so the Jacobian rows held at once stay within the budget.
+        sets = points.reshape(-1, q, points.shape[-1])
+        n_params = sum(v.numel() for v in post.mean.values())
+        group = max(1, _JACOBIAN_ENTRIES // max(1, q * m * n_params))
+        cov = torch.cat([self._set_cov(sets[i : i + group]) for i in range(0, len(sets), group)])
 
         return mean.reshape(*batch, q, m), cov.reshape(*batch, q * m, q * m)
+
+    def _set_cov(self, sets: Tensor) -> Tensor:
+        """The covariance `[s, q m, q m]` of the latent outputs of each set `[s, q, d]`."""
+
+        post = self.laplace_posterior
+        s, q = sets.shape[:2]
+
+        def one(params: Params, x: Tensor) -> Tensor:
+            return torch.as_tensor(post.model(params, x.unsqueeze(0)))[0]
+
+        # name -> [s q, m, *shape], then [s q m, *shape]
+        jac = vmap(jacrev(one), in_dims=(None, 0))(dict(post.mean), sets.reshape(s * q, -1))
+        rows = {k: v.reshape(-1, *v.shape[2:]) for k, v in jac.items()}
+        sj = post.cov_many(rows) if isinstance(post, HasCovMany) else vmap(post.cov_mv)(rows)
+
+        return cast(
+            Tensor,
+            sum(
+                rows[k].reshape(s, -1, rows[k][0].numel())
+                @ sj[k].reshape(s, -1, rows[k][0].numel()).to(rows[k]).mT
+                for k in rows
+            ),
+        )
 
     def _latent(self, X: Tensor) -> tuple[Tensor, Tensor]:
         """The mean `[*b, q, m]` and covariance `[*b, q m, q m]` of the latent outputs at `X`.
@@ -441,7 +497,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
 
         idx = list(range(m)) if output_indices is None else list(output_indices)
 
-        if len(idx) != m:
+        if idx != list(range(m)):
             rows = torch.tensor([i * m + k for i in range(q) for k in idx], device=cov.device)
             mean = mean[..., idx]
             cov = cov[..., rows[:, None], rows]
@@ -460,7 +516,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         if hasattr(self, "outcome_transform"):
             transform = self.outcome_transform
 
-            if len(idx) != m:
+            if idx != list(range(m)):
                 transform = transform.subset_output(idx)
 
             result = transform.untransform_posterior(result, X=X_tf)

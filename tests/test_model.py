@@ -69,11 +69,18 @@ def test_to_converts_the_network_and_the_posterior(data1):
 def test_load_state_dict_restores_the_network(data1):
     X, Y = data1
     model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
-    twin = copy.deepcopy(model)
+    saved = copy.deepcopy(model.state_dict())
     Xq = torch.rand(4, 3)
     want = model.posterior(Xq).mean
 
-    model.load_state_dict(twin.state_dict())
+    with torch.no_grad():
+        for p in model.net.parameters():
+            p.add_(1.0)
+
+    model.load_state_dict(saved)
+
+    for k, v in saved.items():
+        torch.testing.assert_close(model.state_dict()[k], v)
 
     torch.testing.assert_close(model.posterior(Xq).mean, want)
 
@@ -112,6 +119,7 @@ print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before)
 """
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="ru_maxrss is in KiB on Linux only")
 def test_joint_posterior_memory_is_on_the_order_of_its_covariance():
     n = 3000
     out = subprocess.run(

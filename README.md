@@ -28,11 +28,11 @@ from laplacekit_bayesopt import LaplaceBNNSurrogate
 
 def make_net():
     return nn.Sequential(
-        nn.Linear(2, 50), 
-        nn.ReLU(), 
-        nn.Linear(50, 50), 
-        nn.ReLU(), 
-        nn.Linear(50, 1)
+        nn.Linear(2, 50),
+        nn.ReLU(),
+        nn.Linear(50, 50),
+        nn.ReLU(),
+        nn.Linear(50, 1),
     )
 
 
@@ -63,7 +63,7 @@ A `Trainer` object does this for us, and there are two options (see the [paper](
 | Trainer                      | What it does                                                                                                                                               |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PosthocMarglik()` (default) | Adam on the mean squared error, then tunes the prior precision and the noise on the marginal likelihood. Cheaper, but theoretically less correct.          |
-| `OnlineMarglik()`            | Tunes the prior precision and the noise during training ([Immer et al. 2021](https://arxiv.org/abs/2104.04975)). More expensive, but theoretically better. |
+| `OnlineMarglik()`            | Tunes the prior precision and the noise during training ([Immer et al. 2021](https://arxiv.org/abs/2104.04975)). More expensive, but theoretically better. At small n, it often ends with a network that predicts a constant. |
 
 Various options are available---see docstrings.
 For the Laplace approximation itself, refer to <https://laplacekit.org>.
@@ -71,18 +71,17 @@ For the Laplace approximation itself, refer to <https://laplacekit.org>.
 Example:
 
 ```python
-import laplacekit as lk
-
 from laplacekit_bayesopt import PosthocMarglik
 
-trainer = PosthocMarglik(
-    epochs=500, 
-    subset=lk.subsets.last_layer, 
-    hessian_approx=lk.DenseGGN()
-)
+trainer = PosthocMarglik(epochs=500, lr=0.01)
 
 model = LaplaceBNNSurrogate(make_net(), train_X, train_Y, trainer=trainer)
 ```
+
+> [!NOTE]
+> On a small noise-free problem, the marginal likelihood tends to explain part of the outcomes as noise, so the default surrogate is wide rather than overconfident.
+> Two settings can leave far too little uncertainty for the acquisition: a small fixed `train_Yvar`, which takes that noise away, and `subset=lk.subsets.last_layer`, with which the tuned noise came out hundreds of times smaller.
+> On Hartmann6 with 15 points, both gave posterior standard deviations 15 to 40 times smaller than the test error.
 
 ## Example Usages
 

@@ -25,7 +25,9 @@ def constant(net, train_X, train_Y, *, train_Yvar):
 def test_a_constant_network_warns(data1):
     X, Y = data1
 
-    with pytest.warns(UserWarning, match=r"same value at every training input.*flat"):
+    with pytest.warns(
+        UserWarning, match=r"mean is the same at every training input.*no signal from its mean"
+    ):
         LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=constant)
 
 
@@ -40,6 +42,14 @@ def test_a_trained_network_does_not_warn(data1):
 def test_constant_outcomes_do_not_warn():
     X = torch.rand(10, 3)
     Y = torch.ones(10, 1)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        LaplaceBNNSurrogate(nn.Sequential(nn.Linear(3, 1)), X, Y, trainer=constant)
+
+
+def test_one_point_does_not_warn():
+    X, Y = torch.rand(1, 3), torch.rand(1, 1)
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)

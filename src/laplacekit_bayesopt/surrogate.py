@@ -134,9 +134,12 @@ _CONSTANT = 1e-6
 def _warn_if_constant(post: LaplacePosterior[Any, Any, lk.Gaussian], X: Tensor, Y: Tensor) -> None:
     """Warn when the trained network predicts one value although the outcomes vary."""
 
+    if X.shape[0] < 2:
+        return
+
     spread = Y.detach().std(0)
 
-    if X.shape[0] < 2 or not bool((spread > 0).any()):
+    if not bool((spread > 0).any()):
         return
 
     with torch.no_grad():
@@ -144,10 +147,11 @@ def _warn_if_constant(post: LaplacePosterior[Any, Any, lk.Gaussian], X: Tensor, 
 
     if bool((mean.std(0) <= _CONSTANT * spread).all()):
         warnings.warn(
-            "LaplaceBNNSurrogate: the trained network predicts the same value at every "
-            f"training input, so it explains the outcomes as noise (noise variance "
+            "LaplaceBNNSurrogate: the trained network's mean is the same at every training "
+            "input, so the surrogate explains the outcomes as noise (noise variance "
             f"{float(post.likelihood.sigma.reshape(()) ** 2):.3g} in the transformed space), "
-            "and acquisition functions on it are flat. OnlineMarglik does this often at small "
+            "and acquisition functions get no signal from its mean. OnlineMarglik does this "
+            "often at small "
             "n, since its marginal-likelihood steps shrink the weights to zero; "
             "PosthocMarglik, or a smaller lr, usually avoids it",
             UserWarning,

@@ -1,9 +1,9 @@
-r"""Sample paths of `LaplaceBNNSurrogate` for BoTorch's pathwise sampling.
+r"""Sample paths of `LaplaceBoTorchSurrogate` for BoTorch's pathwise sampling.
 
 A path is one function drawn from the linearized Laplace posterior,
 $f_s(x) = f(x; \mu) + J(x) \varepsilon_s$, with one weight draw
 $\varepsilon_s \sim \mathcal{N}(0, \Sigma)$ for the whole input space. Importing the
-package registers `LaplaceBNNSurrogate` with BoTorch's `draw_matheron_paths`, so BoTorch's
+package registers `LaplaceBoTorchSurrogate` with BoTorch's `draw_matheron_paths`, so BoTorch's
 pathwise tools work on it unchanged:
 
 ```python
@@ -27,7 +27,7 @@ from botorch.sampling.pathwise.update_strategies import gaussian_update
 from torch import Size, Tensor
 
 from laplacekit.core import CapabilityError
-from laplacekit_bayesopt.surrogate import LaplaceBNNSurrogate
+from laplacekit_bayesopt.surrogate import LaplaceBoTorchSurrogate
 
 __all__: list[str] = []
 
@@ -42,7 +42,7 @@ class _LinearizedPaths(SamplePath):
     outcomes are in the original space.
     """
 
-    def __init__(self, model: LaplaceBNNSurrogate, sample_shape: Size) -> None:
+    def __init__(self, model: LaplaceBoTorchSurrogate, sample_shape: Size) -> None:
         super().__init__()
 
         noise = model.laplace_posterior.sample_centered(math.prod(sample_shape))
@@ -105,9 +105,9 @@ class _LinearizedPaths(SamplePath):
         return out.squeeze(-1) if m == 1 else out.transpose(-1, -2)
 
 
-@DrawMatheronPaths.register(LaplaceBNNSurrogate)
+@DrawMatheronPaths.register(LaplaceBoTorchSurrogate)
 def _draw_linearized_paths(
-    model: LaplaceBNNSurrogate,
+    model: LaplaceBoTorchSurrogate,
     *,
     sample_shape: Size,
     prior_sampler: object = draw_kernel_feature_paths,
@@ -121,13 +121,13 @@ def _draw_linearized_paths(
 
     if prior_sampler is not draw_kernel_feature_paths or update_strategy is not gaussian_update:
         raise CapabilityError(
-            "LaplaceBNNSurrogate draws its paths from the weight posterior, so it takes no "
+            "LaplaceBoTorchSurrogate draws its paths from the weight posterior, so it takes no "
             "prior_sampler or update_strategy; leave them at BoTorch's defaults"
         )
 
     if model._conditioning is not None:
         raise CapabilityError(
-            "paths of LaplaceBNNSurrogate come from the fitted posterior, so they can't "
+            "paths of LaplaceBoTorchSurrogate come from the fitted posterior, so they can't "
             "follow condition_on_observations; build a new model with the data instead"
         )
 

@@ -22,6 +22,11 @@ dependencies = [
   "typing-extensions>=4.12",
 ]
 
+[project.optional-dependencies]
+# Language-model surrogates (laplacekit_bayesopt.llm). sentencepiece and protobuf load the
+# T5 tokenizers.
+llm = ["laplacekit-transformers[peft]>=1.1,<2", "sentencepiece>=0.2", "protobuf>=5.0"]
+
 [project.entry-points."laplacekit.plugins"]
 laplacekit_bayesopt = "laplacekit_bayesopt:plugin"
 
@@ -33,7 +38,15 @@ requires = ["uv_build>=0.13.0,<0.14"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["pytest>=8", "ty>=0.0.104", "ruff>=0.14"]
+dev = [
+  "pytest>=8",
+  "ty>=0.0.104",
+  "ruff>=0.14",
+  "laplacekit-bayesopt[llm]",
+  # Torch comes from the CPU index, so torchvision has to as well (laplacekit#30).
+  "torchvision>=0.29",
+  "pandas>=2",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -42,8 +55,11 @@ explicit = true
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
-laplacekit = { git = "https://github.com/laplacekit/laplacekit", branch = "main" }
-laplacekit-marglik = { git = "https://github.com/laplacekit/laplacekit", branch = "main", subdirectory = "plugins/marglik" }
+torchvision = [{ index = "pytorch-cpu" }]
+# laplacekit main with #28 (encoders, regression, attention=None) and #31 (KFAC eigh), until they are released.
+laplacekit = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88" }
+laplacekit-marglik = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/marglik" }
+laplacekit-transformers = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/transformers" }
 
 [tool.ty.environment]
 python-version = "3.11"

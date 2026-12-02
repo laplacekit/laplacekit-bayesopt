@@ -17,9 +17,11 @@ def test_entry_point_loads_the_plugin_record():
 
 def test_exports():
     assert laplacekit_bayesopt.__all__ == [
-        "LaplaceBNNSurrogate",
+        "LaplaceBoTorchSurrogate",
+        "LaplaceSurrogate",
         "OnlineMarglik",
         "PosthocMarglik",
+        "Prediction",
         "Trainer",
     ]
 

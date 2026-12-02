@@ -3,7 +3,7 @@ import torch
 from botorch.models.transforms.outcome import Standardize
 from botorch.sampling import SobolQMCNormalSampler
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 from .conftest import FAST, Nets
 from .test_posterior import EXACT
@@ -22,7 +22,7 @@ def gp_condition(mean, cov, n, y, noise):
 @pytest.mark.parametrize("data, k", [("data1", 1), ("data3", 3)])
 def test_condition_is_gp_conditioning_in_the_linearized_model(request, data, k):
     X, Y = request.getfixturevalue(data)
-    model = LaplaceBNNSurrogate(Nets(3, k)(), X, Y, trainer=EXACT)
+    model = LaplaceBoTorchSurrogate(Nets(3, k)(), X, Y, trainer=EXACT)
     g = torch.Generator().manual_seed(3)
     Xn, Yn, Xq = torch.rand(2, 3, generator=g), torch.randn(2, k, generator=g), torch.rand(4, 3)
 
@@ -44,7 +44,7 @@ def test_condition_is_gp_conditioning_in_the_linearized_model(request, data, k):
 
 def test_conditioning_twice_is_conditioning_once(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xn, Yn, Xq = torch.rand(3, 3), torch.randn(3, 1), torch.rand(4, 3)
 
     once = model.condition_on_observations(Xn, Yn).posterior(Xq)
@@ -62,7 +62,7 @@ def test_conditioning_twice_is_conditioning_once(data1):
 
 def test_given_noise_replaces_sigma(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xn, Yn, Xq = torch.rand(2, 3), torch.randn(2, 1), torch.rand(4, 3)
     noise = torch.tensor([[0.01], [0.5]])
 
@@ -82,7 +82,7 @@ def test_given_noise_replaces_sigma(data1):
 
 def test_condition_keeps_the_fit_and_the_original(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xq = torch.rand(4, 3)
     before = model.posterior(Xq).mean
 
@@ -96,7 +96,7 @@ def test_condition_keeps_the_fit_and_the_original(data1):
 def test_outcome_transform_applies_to_conditioning_data(data1):
     X, Y = data1
     Y = 5 * Y + 3
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(), X, Y, trainer=FAST, outcome_transform=Standardize(m=1)
     )
     Xn, Xq = torch.rand(2, 3), torch.rand(4, 3)
@@ -121,7 +121,7 @@ def test_outcome_transform_applies_to_conditioning_data(data1):
 
 def test_fantasize_batches(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     sampler = SobolQMCNormalSampler(sample_shape=torch.Size([5]))
 
     fantasy = model.fantasize(torch.rand(2, 1, 3), sampler)
@@ -134,7 +134,7 @@ def test_fantasize_batches(data3):
 
 def test_each_fantasy_is_its_own_conditioning(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xn = torch.rand(2, 3)
     Yn = torch.randn(4, 2, 1)  # four fantasies of the same two points
     Xq = torch.rand(3, 3)
@@ -153,7 +153,7 @@ def test_each_fantasy_is_its_own_conditioning(data1):
 
 def test_gradient_flows_through_conditioning(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xn = torch.rand(2, 3, requires_grad=True)
 
     post = model.condition_on_observations(Xn, torch.randn(2, 1)).posterior(torch.rand(3, 3))
@@ -164,7 +164,7 @@ def test_gradient_flows_through_conditioning(data1):
 
 def test_empty_conditioning(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xq = torch.rand(4, 3)
 
     same = model.condition_on_observations(torch.rand(0, 3), torch.rand(0, 1)).posterior(Xq)

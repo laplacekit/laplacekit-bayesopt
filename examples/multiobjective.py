@@ -20,7 +20,7 @@ from botorch.utils.multi_objective.box_decompositions.non_dominated import (
 from botorch.utils.sampling import draw_sobol_samples
 from torch import nn
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 torch.set_default_dtype(torch.float64)
 torch.manual_seed(10)
@@ -55,7 +55,7 @@ clean_Y, train_Y = observe(train_X)
 start = time.perf_counter()
 
 for i in range(ROUNDS):
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         make_net(),
         train_X,
         train_Y,

@@ -2,7 +2,7 @@
 
 Trainers draw from torch's global RNG, so `torch.manual_seed` makes a run repeatable.
 
-`LaplaceBNNSurrogate` hands its training run to a `Trainer`. `PosthocMarglik` trains the
+`LaplaceBoTorchSurrogate` hands its training run to a `Trainer`. `PosthocMarglik` trains the
 network on the mean squared error, then tunes the prior and the noise on the marginal
 likelihood after training (laplace-bayesopt's `marglik_mode="posthoc"`). `OnlineMarglik`
 tunes them during training (Immer et al. 2021; `marglik_mode="online"`). Any callable with
@@ -35,19 +35,19 @@ _BuiltinPrior = TypeAliasType(
 class Trainer(Protocol):
     """Trains a network on the data and returns its Laplace posterior.
 
-    `LaplaceBNNSurrogate` calls its trainer with the network and the training data, after the
+    `LaplaceBoTorchSurrogate` calls its trainer with the network and the training data, after the
     input and outcome transforms. The posterior must have an `lk.Gaussian` likelihood
     with a one-element `sigma`, the noise scale of the outcomes.
     """
 
     def __call__(
-        self, net: nn.Module, train_X: Tensor, train_Y: Tensor, *, train_Yvar: float | None
+        self, net: nn.Module, train_X: Any, train_Y: Tensor, *, train_Yvar: float | None
     ) -> LaplacePosterior[Any, Any, lk.Gaussian]:
         """Train `net` on the data and fit the Laplace approximation.
 
         Args:
-            net: The network given to `LaplaceBNNSurrogate`.
-            train_X: The inputs, `[n, d]`.
+            net: The network given to `LaplaceBoTorchSurrogate`.
+            train_X: The inputs, `[n, d]`, or what the network's `prepare` made of them.
             train_Y: The outcomes, `[n, m]`.
             train_Yvar: The noise variance to keep fixed, or `None` to learn it.
 
@@ -90,7 +90,7 @@ class PosthocMarglik:
 
     ```python
     trainer = PosthocMarglik(epochs=500, subset=lk.subsets.last_layer)
-    model = LaplaceBNNSurrogate(make_net(), train_X, train_Y, trainer=trainer)
+    model = LaplaceBoTorchSurrogate(make_net(), train_X, train_Y, trainer=trainer)
     ```
 
     Args:
@@ -181,12 +181,12 @@ class OnlineMarglik:
     At small `n`, the marginal likelihood can prefer to explain the outcomes as noise: the
     prior precision grows, the weights shrink to zero, and the network ends up predicting
     a constant. On Hartmann6 and Branin with 8 or 25 points, that happened in 12 of 12 fits
-    with the defaults, and in 7 of 12 with `lr=0.01`. `LaplaceBNNSurrogate` warns when it
+    with the defaults, and in 7 of 12 with `lr=0.01`. `LaplaceBoTorchSurrogate` warns when it
     does. `PosthocMarglik` is the safer choice there.
 
     ```python
     trainer = OnlineMarglik(epochs=500, marglik_frequency=25)
-    model = LaplaceBNNSurrogate(make_net(), train_X, train_Y, trainer=trainer)
+    model = LaplaceBoTorchSurrogate(make_net(), train_X, train_Y, trainer=trainer)
     ```
 
     Args:

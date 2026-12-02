@@ -7,7 +7,7 @@ import torch
 from torch import nn
 
 import laplacekit as lk
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 from .conftest import FAST, Nets
 
@@ -28,7 +28,7 @@ def test_a_constant_network_warns(data1):
     with pytest.warns(
         UserWarning, match=r"mean is the same at every training input.*no signal from its mean"
     ):
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=constant)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=constant)
 
 
 def test_a_trained_network_does_not_warn(data1):
@@ -36,7 +36,7 @@ def test_a_trained_network_does_not_warn(data1):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
 
 
 def test_constant_outcomes_do_not_warn():
@@ -45,7 +45,7 @@ def test_constant_outcomes_do_not_warn():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        LaplaceBNNSurrogate(nn.Sequential(nn.Linear(3, 1)), X, Y, trainer=constant)
+        LaplaceBoTorchSurrogate(nn.Sequential(nn.Linear(3, 1)), X, Y, trainer=constant)
 
 
 def test_one_point_does_not_warn():
@@ -53,4 +53,4 @@ def test_one_point_does_not_warn():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
-        LaplaceBNNSurrogate(nn.Sequential(nn.Linear(3, 1)), X, Y, trainer=constant)
+        LaplaceBoTorchSurrogate(nn.Sequential(nn.Linear(3, 1)), X, Y, trainer=constant)

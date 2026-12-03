@@ -118,7 +118,10 @@ def test_prepare_puts_the_tokens_on_the_models_device():
     assert tokens["input_ids"].dtype == torch.long
 
 
-@pytest.mark.parametrize("missing", ["transformers", "peft", "laplacekit_transformers"])
+@pytest.mark.parametrize(
+    "missing",
+    ["transformers", "peft", "laplacekit_transformers", "sentencepiece", "google.protobuf"],
+)
 def test_a_missing_extra_says_how_to_install_it(monkeypatch, missing):
     import sys
 

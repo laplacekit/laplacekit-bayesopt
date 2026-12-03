@@ -105,6 +105,8 @@ class PosthocMarglik:
 
     ```python
     import laplacekit as lk
+    from botorch.models.transforms.outcome import Standardize
+    from laplacekit_bayesopt import LaplaceBoTorchSurrogate, PosthocMarglik
 
     trainer = PosthocMarglik(epochs=500, lr=0.01, hessian_approx=lk.DenseGGN())
     model = LaplaceBoTorchSurrogate(

@@ -43,7 +43,8 @@ __all__ = ["LoRAFinetune", "LoRARegressor", "TextEncoder"]
 
 T5CHEM = "GT4SD/multitask-text-and-chemistry-t5-base-augm"
 
-_EXTRA = ("transformers", "peft", "laplacekit_transformers")
+# sentencepiece and protobuf load the T5 tokenizers (T5Chem's among them).
+_EXTRA = ("transformers", "peft", "laplacekit_transformers", "sentencepiece", "google.protobuf")
 
 
 def _require_extra(who: str) -> None:

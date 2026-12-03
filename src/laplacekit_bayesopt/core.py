@@ -1,15 +1,15 @@
 r"""A Laplace surrogate without BoTorch: train on the data, then predict or draw functions.
 
-`LaplaceSurrogate` takes the inputs as they are (a tensor of features, or a list of SMILES
+`LaplaceDiscreteSurrogate` takes the inputs as they are (a tensor of features, or a list of SMILES
 for a language model), and the outcomes in their own units. It standardizes the outcomes,
 trains the network, fits the Laplace approximation, and answers in the original units:
 
 ```python
-model = LaplaceSurrogate(LoRARegressor(), smiles, y)
+model = LaplaceDiscreteSurrogate(LoRARegressor(), smiles, y)
 pred = model.predict(candidates)  # pred.mean, pred.std
 ```
 
-The functions in `laplacekit_bayesopt.pool` turn a prediction into an acquisition value per
+The functions in `laplacekit_bayesopt.discrete_acqf` turn a prediction into an acquisition value per
 candidate.
 """
 
@@ -22,16 +22,16 @@ from torch import Tensor, nn
 from torch.func import jvp
 
 import laplacekit as lk
-from laplacekit.core import Inputs, LaplacePosterior
+from laplacekit.core import Inputs, WeightPosterior
 from laplacekit_bayesopt.training import PosthocMarglik, Trainer
 
-__all__ = ["LaplaceSurrogate", "Prediction"]
+__all__ = ["LaplaceDiscreteSurrogate", "Prediction"]
 
 
 _DEFAULT_TRAINER = PosthocMarglik(epochs=500, lr=0.01)
 """The trainer of a network without its own `default_trainer`. A smaller learning rate than
-`PosthocMarglik`'s default keeps the ReLUs of a network on wide inputs (embeddings of a
-language model, say) alive."""
+`PosthocMarglik`'s default keeps the units of a network on wide inputs (embeddings of a
+language model, say) out of saturation."""
 
 
 @runtime_checkable
@@ -57,7 +57,7 @@ class Prediction:
     std: Tensor
 
 
-class LaplaceSurrogate:
+class LaplaceDiscreteSurrogate:
     """A Laplace-approximated network, trained on the data, as a surrogate.
 
     Args:
@@ -69,7 +69,7 @@ class LaplaceSurrogate:
         trainer: Trains the network and fits the Laplace approximation. `None` takes the
             network's `default_trainer`, or `PosthocMarglik(epochs=500, lr=0.01)`.
         noise: The noise variance of `y`, in its units, if known. `None` leaves it to the
-            trainer.
+            trainer, which fixes it at `1e-3` times the variance of `y` by default.
         batch_size: Inputs per chunk in `predict` and `sample`.
     """
 
@@ -89,7 +89,9 @@ class LaplaceSurrogate:
         Y = Y.reshape(Y.shape[0], -1)
 
         if Y.shape[0] < 2:
-            raise ValueError(f"LaplaceSurrogate needs at least 2 outcomes, got {Y.shape[0]}")
+            raise ValueError(
+                f"LaplaceDiscreteSurrogate needs at least 2 outcomes, got {Y.shape[0]}"
+            )
 
         self.net = net
         self.batch_size = batch_size
@@ -101,10 +103,8 @@ class LaplaceSurrogate:
 
         Yvar = None if noise is None else float(noise / self._scale.pow(2).mean())
         inputs, Y = self._prepare(X), (Y - self._loc) / self._scale
-        self.posterior: LaplacePosterior[Any, Any, lk.Gaussian] = trainer(
-            net, inputs, Y, train_Yvar=Yvar
-        )
-        _warn_if_constant(self.posterior, inputs, Y, "LaplaceSurrogate")
+        self.posterior: WeightPosterior = trainer(net, inputs, Y, train_Yvar=Yvar)
+        _warn_if_constant(self.posterior, inputs, Y, "LaplaceDiscreteSurrogate")
 
     def predict(self, X: Any) -> Prediction:
         """The posterior mean and standard deviation at `X`.
@@ -194,7 +194,7 @@ _CONSTANT = 1e-6
 
 
 def _warn_if_constant(
-    post: LaplacePosterior[Any, Any, lk.Gaussian],
+    post: WeightPosterior,
     X: Inputs,
     Y: Tensor,
     who: str = "LaplaceBoTorchSurrogate",
@@ -215,11 +215,13 @@ def _warn_if_constant(
     if bool((mean.std(0) <= _CONSTANT * spread).all()):
         warnings.warn(
             f"{who}: the trained network's mean is the same at every training "
-            "input, so the surrogate explains the outcomes as noise (noise variance "
-            f"{float(post.likelihood.sigma.reshape(()) ** 2):.3g} in the space the network "
+            "input, so the surrogate treats the outcomes as noise (noise variance "
+            f"{float(cast(lk.Gaussian, post.likelihood).sigma.reshape(()) ** 2):.3g} in the "
+            "space the network "
             "was trained in), and acquisition functions get no signal from its mean. A "
-            "learning rate too large for the network's inputs often does this (its ReLUs "
-            "die), as does OnlineMarglik at small n. A smaller lr, such as "
+            "learning rate too large for the network's inputs often does this (its units "
+            "saturate or die), as does a tuned noise (noise=None) at small n. A smaller lr, "
+            "such as "
             "PosthocMarglik(lr=0.01), usually avoids it",
             UserWarning,
             stacklevel=3,

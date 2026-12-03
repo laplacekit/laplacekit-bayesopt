@@ -29,9 +29,10 @@ from torch.func import jacrev, vmap
 import laplacekit as lk
 from laplacekit.core import (
     HasCovMany,
-    LaplacePosterior,
+    HasVersions,
     Params,
     StructureError,
+    WeightPosterior,
 )
 from laplacekit_bayesopt.core import _warn_if_constant
 from laplacekit_bayesopt.training import PosthocMarglik, Trainer
@@ -100,15 +101,15 @@ def _noise_variance(train_Yvar: Tensor, given: Tensor) -> float:
             "LaplaceBoTorchSurrogate supports one noise variance for every point and outcome, but "
             "the outcome transform (per-outcome Standardize) divides train_Yvar by each "
             "outcome's variance, so the transformed variance differs between outcomes; pass "
-            "train_Yvar=None to learn the noise, or standardize the outcomes yourself; got "
+            "train_Yvar=None for the trainer's noise, or standardize the outcomes yourself; got "
             f"transformed values from {float(var.min()):.4g} to {float(var.max()):.4g}"
         )
 
     if not _constant(var):
         raise ValueError(
             "LaplaceBoTorchSurrogate supports one noise variance for every point and outcome "
-            "(after the outcome transform); pass a constant train_Yvar, or None to learn the "
-            f"noise; got values from {float(var.min()):.4g} to {float(var.max()):.4g}"
+            "(after the outcome transform); pass a constant train_Yvar, or None for the "
+            f"trainer's noise; got values from {float(var.min()):.4g} to {float(var.max()):.4g}"
         )
 
     return float(var.reshape(-1)[0])
@@ -123,10 +124,10 @@ _JACOBIAN_ENTRIES = 2**22
 that `_joint` holds at once, unless one set of points alone needs more."""
 
 
-def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
-    if not isinstance(post, LaplacePosterior):
+def _check_posterior(post: object) -> WeightPosterior:
+    if not isinstance(post, WeightPosterior):
         raise StructureError(
-            f"the trainer must return a LaplacePosterior, got {type(post).__name__}"
+            f"the trainer must return a weight posterior, got {type(post).__name__}"
         )
 
     lik = post.likelihood
@@ -138,6 +139,26 @@ def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
         )
 
     return post
+
+
+def _retake_versions(post: WeightPosterior) -> WeightPosterior:
+    """The posterior with its version counters taken anew, after its tensors were replaced.
+
+    Posteriors record different parameters: laplacekit's own record the mean and the
+    module's other parameters, and laplacekit-gp's only the module's fixed parameters. So
+    the same names are taken again, each from the tensor the posterior's check reads.
+    """
+
+    old = getattr(post, "versions", None)
+
+    if old is None:
+        return post
+
+    module = post.model.module
+    live = dict(module.named_parameters()) if module is not None else {}
+    versions = {n: (post.mean[n] if n in post.mean else live[n])._version for n in old}
+
+    return lk.replace(post, versions=versions)
 
 
 class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
@@ -180,8 +201,9 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
         trainer: Trains the network and fits the Laplace approximation.
         train_Yvar: The observation noise variance, as in `SingleTaskGP`: a float or a
             tensor `[n, m]` in the space of `train_Y`, kept fixed. It goes through the
-            outcome transform with `train_Y`, and must then be one value. `None` learns the
-            noise on the marginal likelihood.
+            outcome transform with `train_Y`, and must then be one value. `None` leaves it
+            to the trainer: `PosthocMarglik` and `OnlineMarglik` fix it at `1e-3` times the
+            variance of the transformed outcomes, and with `noise=None`, tune it.
         input_transform: A BoTorch input transform, such as `Normalize(d=d)`.
         outcome_transform: A BoTorch outcome transform, such as `Standardize(m=m)`.
 
@@ -189,11 +211,11 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
         ValueError: `train_X` is not `[n, d]`, `train_Y` is not `[n, m]` with the same `n`,
             or `train_Yvar` is not positive and finite, or not one value after the outcome
             transform.
-        StructureError: The trainer returned something other than a `LaplacePosterior` with
+        StructureError: The trainer returned something other than a weight posterior with
             an `lk.Gaussian` likelihood and a one-element `sigma`.
     """
 
-    laplace_posterior: LaplacePosterior[Any, Any, lk.Gaussian]
+    laplace_posterior: WeightPosterior
     train_X: Tensor
     train_Y: Tensor
 
@@ -271,7 +293,7 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
 
     def _setup(
         self,
-        post: LaplacePosterior[Any, Any, lk.Gaussian],
+        post: WeightPosterior,
         train_X: Tensor,
         train_Y: Tensor,
         input_transform: InputTransform | None,
@@ -328,7 +350,7 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
             return fn(t) if isinstance(t, Tensor) else t
 
         post = lk.core.tree_map(move, self.laplace_posterior)
-        post = lk.replace(post, versions=lk.core.param_versions(post.model, post.mean))
+        post = _retake_versions(post)
         cond = self._conditioning
 
         if cond is not None:
@@ -365,7 +387,7 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
         """The noise variance of the transformed outcomes, learned or given, a 0-dim tensor."""
 
         # The constructor checked that the likelihood has a one-element sigma.
-        return self.laplace_posterior.likelihood.sigma.reshape(()) ** 2
+        return cast(lk.Gaussian, self.laplace_posterior.likelihood).sigma.reshape(()) ** 2
 
     def _set_transformed_inputs(self) -> None:
         # The training inputs are transformed once, in `__init__`; BoTorch's version would warn
@@ -384,7 +406,9 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
 
         batch, q, m = X.shape[:-2], X.shape[-2], self.num_outputs
         post = self.laplace_posterior
-        post.check_versions()
+
+        if isinstance(post, HasVersions):
+            post.check_versions()
 
         points = X.reshape(-1, X.shape[-1])
         mean = torch.as_tensor(post.model(post.mean, points))

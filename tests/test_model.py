@@ -112,7 +112,7 @@ torch.set_default_dtype(torch.float64)
 torch.manual_seed(0)
 X = torch.rand(20, 6)
 Y = X.sin().sum(-1, keepdim=True)
-net = nn.Sequential(nn.Linear(6, 50), nn.ReLU(), nn.Linear(50, 50), nn.ReLU(), nn.Linear(50, 1))
+net = nn.Sequential(nn.Linear(6, 50), nn.Tanh(), nn.Linear(50, 50), nn.Tanh(), nn.Linear(50, 1))
 model = LaplaceBoTorchSurrogate(net, X, Y, trainer=PosthocMarglik(epochs=5))
 n = int(sys.argv[1])
 before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss

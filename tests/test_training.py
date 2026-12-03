@@ -1,3 +1,4 @@
+import dataclasses
 import math
 
 import pytest
@@ -45,14 +46,47 @@ def test_bad_options_raise(make):
         make()
 
 
+def test_noise_is_fixed_by_default(data1):
+    X, Y = data1
+    Y = 3.0 * Y
+    want = 1e-3 * Y.var().item()
+
+    for trainer in (FAST, OnlineMarglik(epochs=10, marglik_frequency=5, lr=1e-2)):
+        assert trainer.noise == 1e-3
+        model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
+
+        assert model.noise_variance.item() == pytest.approx(want, rel=1e-6)
+
+
+def test_default_noise_is_relative_to_the_transformed_outcomes(data1):
+    from botorch.models.transforms.outcome import Standardize
+
+    X, Y = data1
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, 3.0 * Y, trainer=FAST, outcome_transform=Standardize(m=1)
+    )
+
+    assert model.noise_variance.item() == pytest.approx(1e-3, rel=1e-6)
+
+
+def test_bad_trainer_noise_raises():
+    for make in (PosthocMarglik, OnlineMarglik):
+        for bad in (0.0, -1.0, math.inf, math.nan):
+            with pytest.raises(ValueError, match="noise"):
+                make(noise=bad)
+
+
 def test_posthoc_learns_sigma_and_prior(data1):
     X, Y = data1
-    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, Y, trainer=dataclasses.replace(FAST, noise=None)
+    )
     post = model.laplace_posterior
 
     assert isinstance(post.likelihood, lk.Gaussian)
     assert post.likelihood.sigma.numel() == 1
     assert post.likelihood.sigma.item() != 1.0
+    assert post.likelihood.sigma.item() ** 2 != pytest.approx(1e-3 * Y.var().item())
     assert post.prior.tunable().item() != 1.0
 
 
@@ -215,13 +249,13 @@ def test_manual_seed_makes_a_fit_repeatable(data1):
 
 def test_marglik_trainer(data1):
     X, Y = data1
-    model = LaplaceBoTorchSurrogate(
-        Nets(3, 1)(), X, Y, trainer=OnlineMarglik(epochs=20, marglik_frequency=5, lr=1e-2)
-    )
+    trainer = OnlineMarglik(epochs=20, marglik_frequency=5, lr=1e-2, noise=None)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
     post = model.laplace_posterior
 
     assert isinstance(post.likelihood, lk.Gaussian)
     assert post.likelihood.sigma.item() != 1.0
+    assert post.likelihood.sigma.item() ** 2 != pytest.approx(1e-3 * Y.var().item())
     assert torch.isfinite(model.posterior(X).mean).all()
 
 

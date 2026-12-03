@@ -6,3 +6,12 @@ dist/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+
+# Docs build outputs (`make docs`); docs/_freeze/ is committed.
+docs/_site/
+docs/reference/
+docs/objects.json
+docs/node_modules/
+docs/quickstart/*_files/
+.venv-docs/
+docs/site_libs/

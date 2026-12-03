@@ -17,13 +17,32 @@ def test_entry_point_loads_the_plugin_record():
 
 def test_exports():
     assert laplacekit_bayesopt.__all__ == [
+        "FSPLaplace",
         "LaplaceBoTorchSurrogate",
-        "LaplaceSurrogate",
+        "LaplaceDiscreteSurrogate",
+        "LoRAFinetune",
+        "LoRARegressor",
         "OnlineMarglik",
         "PosthocMarglik",
         "Prediction",
+        "TextEncoder",
         "Trainer",
+        "discrete_acqf",
+        "llm",
     ]
+
+
+def test_llm_loads_on_first_use():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, laplacekit_bayesopt as lkbo; "
+        "assert 'laplacekit_bayesopt.llm' not in sys.modules; "
+        "assert lkbo.LoRARegressor is lkbo.llm.LoRARegressor; "
+        "assert lkbo.discrete_acqf.expected_improvement"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 def test_plugins_lists_it():

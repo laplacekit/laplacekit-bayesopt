@@ -1,11 +1,11 @@
 r"""Language models as surrogates, following Kristiadi et al. 2024 ("A Sober Look").
 
 `LoRARegressor` is a pretrained language model with LoRA adapters and a small MLP head.
-It takes texts, such as SMILES. With `LaplaceSurrogate`, it is fine-tuned on the data and
+It takes texts, such as SMILES. With `LaplaceDiscreteSurrogate`, it is fine-tuned on the data and
 the Laplace approximation covers the adapters and the head:
 
 ```python
-model = LaplaceSurrogate(LoRARegressor(), smiles, y)
+model = LaplaceDiscreteSurrogate(LoRARegressor(), smiles, y)
 pred = model.predict(candidates)
 ```
 
@@ -14,7 +14,7 @@ for a surrogate that is cheaper to train:
 
 ```python
 features = TextEncoder().embed(smiles)  # [N, d]
-model = LaplaceSurrogate(mlp, features[seen], y[seen])
+model = LaplaceDiscreteSurrogate(mlp, features[seen], y[seen])
 ```
 
 Both default to T5Chem (`GT4SD/multitask-text-and-chemistry-t5-base-augm`) and take
@@ -254,9 +254,9 @@ class LoRARegressor(nn.Module):
         dtype = next(backbone.parameters()).dtype
         self.head = nn.Sequential(
             nn.Linear(self.encoder.dim, hidden, dtype=dtype),
-            nn.ReLU(),
+            nn.Tanh(),
             nn.Linear(hidden, hidden, dtype=dtype),
-            nn.ReLU(),
+            nn.Tanh(),
             nn.Linear(hidden, num_outputs, dtype=dtype),
         )
         self.default_trainer = LoRAFinetune()

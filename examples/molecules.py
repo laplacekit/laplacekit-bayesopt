@@ -12,9 +12,9 @@ dataset are downloaded on the first run.
 import pandas as pd
 import torch
 
-from laplacekit_bayesopt import LaplaceSurrogate
+from laplacekit_bayesopt import LaplaceDiscreteSurrogate
+from laplacekit_bayesopt.discrete_acqf import expected_improvement
 from laplacekit_bayesopt.llm import LoRARegressor
-from laplacekit_bayesopt.pool import expected_improvement
 
 torch.manual_seed(0)
 
@@ -23,14 +23,14 @@ DATA = (
     "https://raw.githubusercontent.com/wiseodd/lapeft-bayesopt/master/examples/data/redox_mer.csv"
 )
 
-df = pd.read_csv(DATA).sample(300, random_state=0)  # a smaller pool, so it runs on a CPU
+df = pd.read_csv(DATA).sample(300, random_state=0)  # fewer molecules, so it runs on a CPU
 smiles = df["SMILES"].tolist()
 y = df["Ered"].to_numpy()
 
 seen = torch.randperm(len(smiles))[:10].tolist()
 
 for i in range(ROUNDS):
-    model = LaplaceSurrogate(
+    model = LaplaceDiscreteSurrogate(
         LoRARegressor(),
         [smiles[j] for j in seen],
         y[seen],
@@ -43,5 +43,5 @@ for i in range(ROUNDS):
 
     print(
         f"round {i + 1}: Ered = {y[seen[-1]]:.3f}, "
-        f"best = {y[seen].min():.3f} (lowest in the pool: {y.min():.3f})"
+        f"best = {y[seen].min():.3f} (lowest of all: {y.min():.3f})"
     )

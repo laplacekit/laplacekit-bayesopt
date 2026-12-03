@@ -1,9 +1,9 @@
-"""`LaplaceSurrogate` on tensor features: units, shapes, determinism and joint draws."""
+"""`LaplaceDiscreteSurrogate` on tensor features: units, shapes, determinism and joint draws."""
 
 import pytest
 import torch
 
-from laplacekit_bayesopt import LaplaceSurrogate
+from laplacekit_bayesopt import LaplaceDiscreteSurrogate
 
 from .conftest import FAST, Nets
 from .test_collapse import constant
@@ -14,7 +14,7 @@ def fitted(data1):
     X, Y = data1
     y = 100.0 + 10.0 * Y[:, 0]  # outcomes far from standardized units
 
-    return LaplaceSurrogate(Nets(3, 1)(), X, y, trainer=FAST), X, y
+    return LaplaceDiscreteSurrogate(Nets(3, 1)(), X, y, trainer=FAST), X, y
 
 
 def test_predict_is_in_the_outcomes_units(fitted):
@@ -35,7 +35,7 @@ def test_predict_is_the_same_twice(fitted):
 
 def test_two_outcomes_keep_their_axis(data3):
     X, Y = data3
-    model = LaplaceSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceDiscreteSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
 
     assert model.predict(X[:5]).mean.shape == (5, 3)
     assert model.sample(X[:5], 4).shape == (4, 5, 3)
@@ -65,11 +65,11 @@ def test_one_outcome_is_too_few(data1):
     X, Y = data1
 
     with pytest.raises(ValueError, match="at least 2"):
-        LaplaceSurrogate(Nets(3, 1)(), X[:1], Y[:1], trainer=FAST)
+        LaplaceDiscreteSurrogate(Nets(3, 1)(), X[:1], Y[:1], trainer=FAST)
 
 
 def test_a_constant_network_warns(data1):
     X, Y = data1
 
-    with pytest.warns(UserWarning, match="LaplaceSurrogate: the trained network's mean"):
-        LaplaceSurrogate(Nets(3, 1)(), X, Y, trainer=constant)
+    with pytest.warns(UserWarning, match="LaplaceDiscreteSurrogate: the trained network's mean"):
+        LaplaceDiscreteSurrogate(Nets(3, 1)(), X, Y, trainer=constant)

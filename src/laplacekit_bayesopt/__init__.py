@@ -25,21 +25,23 @@ Importing the package registers the model with BoTorch's `draw_matheron_paths`, 
 `PathwiseThompsonSampling` draws functions from the linearized posterior.
 
 A `Trainer` trains the network and fits the approximation: `PosthocMarglik` (the default)
-tunes the prior precision and the noise on the marginal likelihood after training,
-`OnlineMarglik` during training. A reused network starts from its trained weights (a warm
-start); pass a fresh one for a fresh start.
+tunes the prior precision on the marginal likelihood after training, `OnlineMarglik`
+during training. Both keep the noise fixed unless told otherwise. A reused network starts
+from its trained weights (a warm start); pass a fresh one for a fresh start.
 
-For a fixed pool of candidates, which need not be vectors, `LaplaceSurrogate` does the
-same without BoTorch: it predicts in the outcomes' units, and `laplacekit_bayesopt.pool`
+For a fixed set of candidates, which need not be vectors, `LaplaceDiscreteSurrogate` does the
+same without BoTorch: it predicts in the outcomes' units, and `laplacekit_bayesopt.discrete_acqf`
 scores the candidates. `laplacekit_bayesopt.llm` makes a language model the network, for
-texts.
+texts; it needs the `llm` extra and loads on first use.
 
 This is the successor of `laplace-bayesopt`, built on **laplacekit** instead of
 `laplace-torch`.
 """
 
+import importlib
 import warnings
 from importlib import metadata
+from typing import Any
 
 # linear_operator (through BoTorch) calls torch.jit.script on import, which torch warns
 # about on Python 3.14. The warning is about torch's future, not about anything here.
@@ -47,19 +49,39 @@ with warnings.catch_warnings():
     warnings.filterwarnings("ignore", message=r"`torch\.jit\.script`", category=FutureWarning)
 
     import laplacekit as lk
+    from laplacekit_bayesopt import discrete_acqf
     from laplacekit_bayesopt import paths as _paths  # noqa: F401  # registers the paths
-    from laplacekit_bayesopt.core import LaplaceSurrogate, Prediction
+    from laplacekit_bayesopt.core import LaplaceDiscreteSurrogate, Prediction
+    from laplacekit_bayesopt.fsp import FSPLaplace
     from laplacekit_bayesopt.surrogate import LaplaceBoTorchSurrogate
     from laplacekit_bayesopt.training import OnlineMarglik, PosthocMarglik, Trainer
 
 __all__ = [
+    "FSPLaplace",
     "LaplaceBoTorchSurrogate",
-    "LaplaceSurrogate",
+    "LaplaceDiscreteSurrogate",
+    "LoRAFinetune",
+    "LoRARegressor",
     "OnlineMarglik",
     "PosthocMarglik",
     "Prediction",
+    "TextEncoder",
     "Trainer",
+    "discrete_acqf",
+    "llm",
 ]
+
+_LLM = ("LoRAFinetune", "LoRARegressor", "TextEncoder")
+
+
+def __getattr__(name: str) -> Any:
+    """Load `llm` (and its classes) on first use: it needs the `llm` extra."""
+
+    if name == "llm" or name in _LLM:
+        llm = importlib.import_module("laplacekit_bayesopt.llm")
+        return llm if name == "llm" else getattr(llm, name)
+
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def health() -> tuple[lk.HealthCheck, ...]:

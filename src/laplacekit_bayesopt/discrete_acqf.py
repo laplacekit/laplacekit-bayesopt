@@ -1,4 +1,4 @@
-r"""Acquisition functions over a finite pool of candidates.
+r"""Acquisition functions for `LaplaceDiscreteSurrogate`: they score a finite set of candidates.
 
 Each function scores every candidate, and the candidate with the highest score is the one
 to evaluate next:
@@ -18,7 +18,7 @@ from typing import Any
 import torch
 from torch import Tensor
 
-from laplacekit_bayesopt.core import LaplaceSurrogate, Prediction
+from laplacekit_bayesopt.core import LaplaceDiscreteSurrogate, Prediction
 
 __all__ = ["expected_improvement", "thompson_batch", "thompson_sampling", "upper_confidence_bound"]
 
@@ -70,7 +70,7 @@ def upper_confidence_bound(pred: Prediction, beta: float = 2.0, *, maximize: boo
 
 
 def thompson_sampling(
-    model: LaplaceSurrogate,
+    model: LaplaceDiscreteSurrogate,
     candidates: Any,
     *,
     maximize: bool = True,
@@ -97,7 +97,7 @@ def thompson_sampling(
 
 
 def thompson_batch(
-    model: LaplaceSurrogate,
+    model: LaplaceDiscreteSurrogate,
     candidates: Any,
     q: int,
     *,

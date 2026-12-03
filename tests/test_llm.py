@@ -6,7 +6,7 @@ from torch import nn
 
 pytest.importorskip("peft")
 
-from laplacekit_bayesopt import LaplaceSurrogate  # noqa: E402
+from laplacekit_bayesopt import LaplaceDiscreteSurrogate  # noqa: E402
 from laplacekit_bayesopt.llm import LoRAFinetune, LoRARegressor, TextEncoder  # noqa: E402
 
 TINY = "hf-internal-testing/tiny-random-{}"
@@ -92,7 +92,7 @@ def test_a_lora_surrogate_fits_and_predicts(arch):
     torch.manual_seed(0)
     net = LoRARegressor(TINY.format(arch))
     net.default_trainer = QUICK
-    model = LaplaceSurrogate(net, TEXTS[:4], [1.0, 2.0, 1.5, 3.0])
+    model = LaplaceDiscreteSurrogate(net, TEXTS[:4], [1.0, 2.0, 1.5, 3.0])
     pred = model.predict(TEXTS[4:])
 
     assert pred.mean.shape == pred.std.shape == (2,)
@@ -104,7 +104,7 @@ def test_a_lora_surrogate_fits_and_predicts(arch):
 def test_embeddings_make_fixed_features():
     torch.manual_seed(0)
     X = TextEncoder(TINY.format("BertModel")).embed(TEXTS)
-    net = nn.Sequential(nn.Linear(X.shape[1], 16), nn.ReLU(), nn.Linear(16, 1))
-    model = LaplaceSurrogate(net, X[:4], [1.0, 2.0, 1.5, 3.0])
+    net = nn.Sequential(nn.Linear(X.shape[1], 16), nn.Tanh(), nn.Linear(16, 1))
+    model = LaplaceDiscreteSurrogate(net, X[:4], [1.0, 2.0, 1.5, 3.0])
 
     assert model.predict(X[4:]).mean.shape == (2,)

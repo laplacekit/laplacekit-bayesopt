@@ -53,7 +53,7 @@ train_Y = problem(train_X)
 
 def make_net():
     return nn.Sequential(
-        nn.Linear(5, 20), nn.ReLU(), nn.Linear(20, 20), nn.ReLU(), nn.Linear(20, TASKS)
+        nn.Linear(5, 20), nn.Tanh(), nn.Linear(20, 20), nn.Tanh(), nn.Linear(20, TASKS)
     )
 
 

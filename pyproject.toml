@@ -17,6 +17,7 @@ classifiers = [
 dependencies = [
   "laplacekit>=1.1,<2",
   "laplacekit-marglik>=1.1,<2",
+  "laplacekit-gp>=1.1,<2",
   "botorch>=0.16",
   "gpytorch>=1.14",
   "typing-extensions>=4.12",
@@ -47,6 +48,18 @@ dev = [
   "torchvision>=0.29",
   "pandas>=2",
 ]
+# The docs site (`make docs`). Quarto too: `quarto-cli` ships the binary.
+docs = [
+  "quarto-cli>=1.10",
+  "quartodoc>=0.9",
+  "griffe<2",
+  "ipykernel>=6",
+  "matplotlib>=3.9",
+  "jupyter-cache>=1",
+  "pyyaml>=6",
+  "nbformat>=5",
+  "nbclient>=0.10",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -59,6 +72,7 @@ torchvision = [{ index = "pytorch-cpu" }]
 # laplacekit main with #28 (encoders, regression, attention=None) and #31 (KFAC eigh), until they are released.
 laplacekit = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88" }
 laplacekit-marglik = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/marglik" }
+laplacekit-gp = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/gp" }
 laplacekit-transformers = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/transformers" }
 
 [tool.ty.environment]
@@ -87,6 +101,8 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
 "examples/**" = ["D", "E402"]
+"docs/quickstart/*.py" = ["E402", "E501"]  # prose cells hold tables and long sentences
+"docs/**" = ["D"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

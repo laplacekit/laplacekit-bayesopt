@@ -122,8 +122,7 @@ def test_prepare_puts_the_tokens_on_the_models_device():
     ("missing", "makers"),
     [
         ("transformers", ("TextEncoder", "LoRARegressor")),
-        ("sentencepiece", ("TextEncoder", "LoRARegressor")),
-        ("google.protobuf", ("TextEncoder", "LoRARegressor")),
+        ("laplacekit_transformers", ("TextEncoder", "LoRARegressor")),
         ("peft", ("LoRARegressor",)),
     ],
 )
@@ -139,13 +138,12 @@ def test_a_missing_extra_says_how_to_install_it(monkeypatch, missing, makers):
             getattr(llm, name)(TINY.format("BertModel"))
 
 
-def test_the_encoder_needs_no_training_packages(monkeypatch):
+def test_the_encoder_embeds_without_peft(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "peft", None)
-    monkeypatch.setitem(sys.modules, "laplacekit_transformers", None)
 
-    assert TextEncoder(TINY.format("BertModel")).dim > 0
+    assert TextEncoder(TINY.format("BertModel")).embed(TEXTS[:2]).shape[0] == 2
 
 
 def test_finetuning_needs_laplacekit_transformers(monkeypatch):
@@ -159,7 +157,14 @@ def test_finetuning_needs_laplacekit_transformers(monkeypatch):
         LoRAFinetune()(torch.nn.Linear(1, 1), {}, torch.zeros(2, 1), train_Yvar=None)
 
 
-def test_a_broken_install_keeps_its_own_error(monkeypatch):
+@pytest.mark.parametrize(
+    "error",
+    [
+        ImportError("cannot import name 'X' from 'transformers'"),
+        ModuleNotFoundError("No module named 'some_dependency'", name="some_dependency"),
+    ],
+)
+def test_a_broken_install_keeps_its_own_error(monkeypatch, error):
     import importlib
 
     from laplacekit_bayesopt import llm
@@ -168,10 +173,12 @@ def test_a_broken_install_keeps_its_own_error(monkeypatch):
 
     def broken(name, *args, **kwargs):
         if name == "transformers":
-            raise ImportError("cannot import name 'X' from 'transformers'")
+            raise error
         return real(name, *args, **kwargs)
 
     monkeypatch.setattr(llm.importlib, "import_module", broken)
 
-    with pytest.raises(ImportError, match="cannot import name"):
+    with pytest.raises(ImportError) as info:
         llm.TextEncoder(TINY.format("BertModel"))
+
+    assert info.value is error

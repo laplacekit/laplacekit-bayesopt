@@ -43,26 +43,29 @@ __all__ = ["LoRAFinetune", "LoRARegressor", "TextEncoder"]
 
 T5CHEM = "GT4SD/multitask-text-and-chemistry-t5-base-augm"
 
-# What each class imports from the llm extra. sentencepiece and protobuf load the T5
-# tokenizers (T5Chem's among them).
-_ENCODER = ("transformers", "sentencepiece", "google.protobuf")
+# What each class imports from the llm extra. Tokenizer packages (sentencepiece, protobuf)
+# are left to Transformers, which names them when a model's tokenizer needs them.
+_ENCODER = ("transformers", "laplacekit_transformers")
 _REGRESSOR = (*_ENCODER, "peft")
-_FINETUNE = (*_REGRESSOR, "laplacekit_transformers")
 
 
 def _require_extra(who: str, modules: tuple[str, ...]) -> None:
     """Raise an ImportError that says how to install the `llm` extra, if a module is missing.
 
-    Only a missing module is reported so. An installed module that fails to import raises
-    its own error.
+    Only the checked module itself being missing is reported so. A module that is
+    installed but fails to import, a missing dependency of its own included, raises its
+    own error.
     """
 
     for module in modules:
         try:
             importlib.import_module(module)
         except ModuleNotFoundError as e:
+            if e.name not in (None, module) and not module.startswith(f"{e.name}."):
+                raise
+
             raise ImportError(
-                f"{who} needs the llm extra ({e.name or module} is missing): "
+                f"{who} needs the llm extra ({module} is missing): "
                 'pip install "laplacekit-bayesopt[llm]"'
             ) from e
 
@@ -364,7 +367,7 @@ class LoRAFinetune:
             The posterior over the adapters and the head.
         """
 
-        _require_extra("LoRAFinetune", _FINETUNE)
+        _require_extra("LoRAFinetune", _REGRESSOR)
         net = cast(LoRARegressor, net)
         X, Y = train_X, train_Y
         n = Y.shape[0]

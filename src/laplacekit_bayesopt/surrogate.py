@@ -142,23 +142,12 @@ def _check_posterior(post: object) -> WeightPosterior:
 
 
 def _retake_versions(post: WeightPosterior) -> WeightPosterior:
-    """The posterior with its version counters taken anew, after its tensors were replaced.
+    """The posterior with its version counters taken anew, after its tensors were replaced."""
 
-    Posteriors record different parameters: laplacekit's own record the mean and the
-    module's other parameters, and laplacekit-gp's only the module's fixed parameters. So
-    the same names are taken again, each from the tensor the posterior's check reads.
-    """
-
-    old = getattr(post, "versions", None)
-
-    if old is None:
+    if getattr(post, "versions", None) is None:
         return post
 
-    module = post.model.module
-    live = dict(module.named_parameters()) if module is not None else {}
-    versions = {n: (post.mean[n] if n in post.mean else live[n])._version for n in old}
-
-    return lk.replace(post, versions=versions)
+    return lk.replace(post, versions=lk.core.param_versions(post.model, post.mean))
 
 
 class LaplaceBoTorchSurrogate(Model, FantasizeMixin):

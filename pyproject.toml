@@ -1,6 +1,6 @@
 [project]
 name = "laplacekit-bayesopt"
-version = "1.1.0"
+version = "1.2.0"
 description = "Bayesian optimization with laplacekit: Laplace-approximated neural networks as BoTorch surrogates"
 readme = "README.md"
 authors = [{ name = "Agustinus Kristiadi", email = "agustinus@kristia.de" }]
@@ -15,9 +15,9 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-  "laplacekit>=1.1,<2",
+  "laplacekit>=1.2,<2",
   "laplacekit-marglik>=1.1,<2",
-  "laplacekit-gp>=1.1,<2",
+  "laplacekit-gp>=1.2,<2",
   "botorch>=0.16",
   "gpytorch>=1.14",
   "typing-extensions>=4.12",
@@ -26,7 +26,7 @@ dependencies = [
 [project.optional-dependencies]
 # Language-model surrogates (laplacekit_bayesopt.llm). sentencepiece and protobuf load the
 # T5 tokenizers.
-llm = ["laplacekit-transformers[peft]>=1.1,<2", "sentencepiece>=0.2", "protobuf>=5.0"]
+llm = ["laplacekit-transformers[peft]>=1.2,<2", "sentencepiece>=0.2", "protobuf>=5.0"]
 
 [project.entry-points."laplacekit.plugins"]
 laplacekit_bayesopt = "laplacekit_bayesopt:plugin"
@@ -44,7 +44,9 @@ dev = [
   "ty>=0.0.104",
   "ruff>=0.14",
   "laplacekit-bayesopt[llm]",
-  # Torch comes from the CPU index, so torchvision has to as well (laplacekit#30).
+  # Torch comes from the CPU index (a source applies only to a direct dependency, and
+  # torch is laplacekit's), so torchvision has to as well (laplacekit#30).
+  "torch>=2.15",
   "torchvision>=0.29",
   "pandas>=2",
 ]
@@ -69,11 +71,6 @@ explicit = true
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
 torchvision = [{ index = "pytorch-cpu" }]
-# laplacekit main with #28 (encoders, regression, attention=None) and #31 (KFAC eigh), until they are released.
-laplacekit = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88" }
-laplacekit-marglik = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/marglik" }
-laplacekit-gp = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/gp" }
-laplacekit-transformers = { git = "https://github.com/laplacekit/laplacekit", rev = "8109d88", subdirectory = "plugins/transformers" }
 
 [tool.ty.environment]
 python-version = "3.11"

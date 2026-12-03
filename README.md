@@ -1,6 +1,25 @@
-# laplacekit-bayesopt
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/laplacekit/laplacekit-bayesopt/main/docs/assets/wordmark-dark.svg">
+    <img alt="laplacekit-bayesopt" src="https://raw.githubusercontent.com/laplacekit/laplacekit-bayesopt/main/docs/assets/wordmark-light.svg" width="552">
+  </picture>
+</p>
 
-Bayesian optimization (BO) with Laplace-approximated Bayesian neural networks as surrogates, built on <code><b>laplacekit</b></code>.
+<p align="center">
+<b>Bayesian optimization</b> (BO) with Laplace-approximated <b>Bayesian neural networks</b> as surrogates, built on <a href="https://laplacekit.org"><code><b>laplacekit</b></code></a>.
+</p>
+
+<p align="center">
+  <a href="https://bayesopt.laplacekit.org"><img alt="Docs" src="https://img.shields.io/badge/docs-bayesopt.laplacekit.org-1f6feb?style=for-the-badge"></a>
+  <a href="https://bayesopt.laplacekit.org/quickstart/basics.html"><img alt="Quickstart" src="https://img.shields.io/badge/quickstart-1f6feb?style=for-the-badge"></a>
+  <a href="https://bayesopt.laplacekit.org/reference/"><img alt="Reference" src="https://img.shields.io/badge/reference-1f6feb?style=for-the-badge"></a>
+  <a href="https://laplacekit.org"><img alt="laplacekit" src="https://img.shields.io/badge/laplacekit-1f6feb?style=for-the-badge"></a>
+  <br>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white">
+  <img alt="PyTorch 2.15+" src="https://img.shields.io/badge/pytorch-2.15%2B-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white">
+  <img alt="BoTorch 0.16+" src="https://img.shields.io/badge/botorch-0.16%2B-555555?style=for-the-badge">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-555555?style=for-the-badge"></a>
+</p>
 
 - **With [BoTorch](https://botorch.org):** `LaplaceBoTorchSurrogate` is a drop-in alternative to Gaussian process (GP) surrogates such as `SingleTaskGP`, for single- and multi-objective BO. Your BoTorch loop stays the same.
 - **Without BoTorch:** `LaplaceDiscreteSurrogate` scores a discrete set of candidates, which need not be vectors (texts, molecules, etc.), and the network can be a pretrained language model.

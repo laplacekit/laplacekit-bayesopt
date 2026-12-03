@@ -7,7 +7,7 @@ from botorch.posteriors.gpytorch import GPyTorchPosterior
 from gpytorch.distributions import MultitaskMultivariateNormal, MultivariateNormal
 
 import laplacekit as lk
-from laplacekit_bayesopt import LaplaceBNNSurrogate, PosthocMarglik
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate, PosthocMarglik
 
 from .conftest import FAST, Nets, joint_reference
 
@@ -17,7 +17,7 @@ EXACT = PosthocMarglik(epochs=30, lr=1e-2, batch_size=8, hessian_approx=lk.Dense
 
 def test_single_output_shapes(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     post = model.posterior(torch.rand(5, 4, 3))
 
     assert isinstance(post, GPyTorchPosterior)
@@ -30,7 +30,7 @@ def test_single_output_shapes(data1):
 
 def test_multi_output_shapes(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     post = model.posterior(torch.rand(5, 4, 3))
 
     assert isinstance(post.distribution, MultitaskMultivariateNormal)
@@ -41,7 +41,7 @@ def test_multi_output_shapes(data3):
 
 def test_two_dim_input_is_one_joint_batch(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     post = model.posterior(torch.rand(6, 3))
 
     assert post.mean.shape == (6, 1)
@@ -52,7 +52,7 @@ def test_two_dim_input_is_one_joint_batch(data1):
 def test_matches_dense_linearized_reference(request, data, k):
     X, Y = request.getfixturevalue(data)
     nets = Nets(3, k)
-    model = LaplaceBNNSurrogate(nets(), X, Y, trainer=EXACT)
+    model = LaplaceBoTorchSurrogate(nets(), X, Y, trainer=EXACT)
     Xq = torch.rand(4, 3, generator=torch.Generator().manual_seed(7))
 
     mean, cov = joint_reference(model.laplace_posterior, nets.made[-1], X, Xq)
@@ -65,7 +65,7 @@ def test_matches_dense_linearized_reference(request, data, k):
 
 def test_observation_noise_adds_sigma_squared(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     Xq = torch.rand(2, 4, 3)
     sigma2 = model.noise_variance
 
@@ -77,7 +77,7 @@ def test_observation_noise_adds_sigma_squared(data3):
 
 def test_observation_noise_tensor(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     Xq = torch.rand(4, 3)
     noise = torch.tensor([[0.1, 0.2, 0.3]])  # 1 x m: the same for every point
 
@@ -89,7 +89,7 @@ def test_observation_noise_tensor(data3):
 
 def test_output_indices(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     Xq = torch.rand(5, 2, 3)
 
     full = model.posterior(Xq)
@@ -108,7 +108,7 @@ def test_output_indices(data3):
 
 def test_posterior_transform(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     w = torch.tensor([1.0, -2.0, 0.5])
     Xq = torch.rand(5, 2, 3)
 
@@ -122,8 +122,8 @@ def test_outcome_transform_matches_standardizing_by_hand(data1):
     X, Y = data1
     mu, sd = Y.mean(0), Y.std(0)
 
-    by_hand = LaplaceBNNSurrogate(Nets(3, 1)(), X, (Y - mu) / sd, trainer=FAST)
-    model = LaplaceBNNSurrogate(
+    by_hand = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, (Y - mu) / sd, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(), X, Y, trainer=FAST, outcome_transform=Standardize(m=1)
     )
     Xq = torch.rand(3, 2, 3)
@@ -143,8 +143,10 @@ def test_input_transform_matches_normalizing_by_hand(data1):
     X = 10 * X - 3
     lo, hi = X.min(0).values, X.max(0).values
 
-    by_hand = LaplaceBNNSurrogate(Nets(3, 1)(), (X - lo) / (hi - lo), Y, trainer=FAST)
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3))
+    by_hand = LaplaceBoTorchSurrogate(Nets(3, 1)(), (X - lo) / (hi - lo), Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3)
+    )
     Xq = 10 * torch.rand(3, 2, 3) - 3
 
     ref = by_hand.posterior((Xq - lo) / (hi - lo))
@@ -160,7 +162,7 @@ def test_input_transform_matches_normalizing_by_hand(data1):
 def test_transforms_are_attached_and_fitted_as_in_botorch(data1):
     X, Y = data1
     ot, it = Standardize(m=1), Normalize(d=3)
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(), X, Y, trainer=FAST, outcome_transform=ot, input_transform=it
     )
 
@@ -172,7 +174,9 @@ def test_transforms_are_attached_and_fitted_as_in_botorch(data1):
 
 def test_eval_and_train_do_not_warn(data1, recwarn):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3))
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3)
+    )
     model.eval()
     model.train()
     model.posterior(torch.rand(2, 3))
@@ -182,11 +186,11 @@ def test_eval_and_train_do_not_warn(data1, recwarn):
 
 @pytest.mark.parametrize("trainer", ["posthoc", "marglik"])
 def test_backprop_through_the_posterior_twice(data1, trainer):
-    from laplacekit_bayesopt import LaplaceBNNSurrogate, OnlineMarglik
+    from laplacekit_bayesopt import LaplaceBoTorchSurrogate, OnlineMarglik
 
     X, Y = data1
     t = FAST if trainer == "posthoc" else OnlineMarglik(epochs=10, marglik_frequency=5, lr=1e-2)
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=t)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=t)
 
     for _ in range(2):
         Xq = torch.rand(5, 4, 3, requires_grad=True)
@@ -199,7 +203,7 @@ def test_backprop_through_the_posterior_twice(data1, trainer):
 
 def test_posterior_needs_a_feature_dim(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
 
     with pytest.raises(ValueError, match="X"):
         model.posterior(torch.rand(3))
@@ -210,7 +214,7 @@ def test_posterior_needs_a_feature_dim(data1):
 def test_singular_covariance_still_samples(request, data, k):
     X, Y = request.getfixturevalue(data)
     # The last layer has 9 k parameters, fewer than the 12 k outputs at 12 points.
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, k)(), X, Y, trainer=PosthocMarglik(epochs=5, subset=lk.subsets.last_layer)
     )
     post = model.posterior(torch.rand(2, 12, 3))

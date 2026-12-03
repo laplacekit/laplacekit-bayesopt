@@ -9,7 +9,7 @@ from botorch.models.transforms.outcome import Standardize
 from botorch.sampling.pathwise import SamplePath, draw_matheron_paths
 
 import laplacekit as lk
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 from .conftest import FAST, Nets, flat_params
 
@@ -33,7 +33,7 @@ def mean_and_jacobian(model, net, Xq):
 
 def test_draw_matheron_paths_dispatches_to_the_laplace_path(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     paths = draw_matheron_paths(model, sample_shape=torch.Size([4]))
 
     assert isinstance(paths, SamplePath)
@@ -44,7 +44,7 @@ def test_draw_matheron_paths_dispatches_to_the_laplace_path(data1):
 def test_each_path_is_one_linearized_function(data1):
     X, Y = data1
     nets = Nets(3, 1)
-    model = LaplaceBNNSurrogate(nets(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(nets(), X, Y, trainer=FAST)
     paths = draw_matheron_paths(model, sample_shape=torch.Size([2]))
 
     # f_s(x) - f(x; μ) = J(x) ε_s with one ε_s per path: solve for ε_s on many points,
@@ -61,7 +61,7 @@ def test_each_path_is_one_linearized_function(data1):
 
 def test_paths_follow_the_posterior(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(), X, 5 * Y + 2, trainer=FAST, outcome_transform=Standardize(m=1)
     )
     Xq = torch.rand(3, 3)
@@ -77,7 +77,7 @@ def test_paths_follow_the_posterior(data1):
 
 def test_manual_seed_makes_paths_repeatable(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xq = torch.rand(5, 3)
 
     torch.manual_seed(3)
@@ -91,7 +91,7 @@ def test_manual_seed_makes_paths_repeatable(data1):
 
 def test_matheron_path_model_multi_output(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     path_model = MatheronPathModel(model, sample_shape=torch.Size([4]))
 
     assert path_model(torch.rand(4, 5, 3)).shape == (4, 5, 3)
@@ -99,7 +99,7 @@ def test_matheron_path_model_multi_output(data3):
 
 def test_pathwise_thompson_sampling_is_the_sum_over_q(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     acq = PathwiseThompsonSampling(model)
     Xq = torch.rand(6, 2, 3)
 
@@ -113,7 +113,7 @@ def test_pathwise_thompson_sampling_is_the_sum_over_q(data1):
 
 def test_pathwise_thompson_sampling_with_a_linear_objective(data3):
     X, Y = data3
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST)
     w = torch.tensor([1.0, -1.0, 0.5])
     acq = PathwiseThompsonSampling(model, objective=LinearMCObjective(w))
     Xq = torch.rand(6, 1, 3)
@@ -126,7 +126,7 @@ def test_pathwise_thompson_sampling_with_a_linear_objective(data3):
 
 def test_paths_are_differentiable(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xq = torch.rand(6, 1, 3, requires_grad=True)
 
     PathwiseThompsonSampling(model)(Xq).sum().backward()
@@ -136,7 +136,7 @@ def test_paths_are_differentiable(data1):
 
 def test_a_conditioned_model_is_refused(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     cond = model.condition_on_observations(torch.rand(1, 3), torch.randn(1, 1))
 
     with pytest.raises(lk.CapabilityError, match="condition"):

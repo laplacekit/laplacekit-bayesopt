@@ -10,7 +10,7 @@ from botorch.optim import optimize_acqf
 from botorch.test_functions import Branin
 from torch import nn
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 torch.set_default_dtype(torch.float64)
 torch.manual_seed(1)
@@ -25,14 +25,14 @@ train_Y = problem(train_X).unsqueeze(-1)
 
 def make_net():
     return nn.Sequential(
-        nn.Linear(2, 50), nn.ReLU(), nn.Linear(50, 50), nn.ReLU(), nn.Linear(50, 1)
+        nn.Linear(2, 50), nn.Tanh(), nn.Linear(50, 50), nn.Tanh(), nn.Linear(50, 1)
     )
 
 
 start = time.perf_counter()
 
 for i in range(ROUNDS):
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         make_net(),
         train_X,
         train_Y,

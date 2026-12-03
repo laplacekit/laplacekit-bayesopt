@@ -1,10 +1,11 @@
+import dataclasses
 import math
 
 import pytest
 import torch
 
 import laplacekit as lk
-from laplacekit_bayesopt import LaplaceBNNSurrogate, OnlineMarglik, PosthocMarglik, Trainer
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate, OnlineMarglik, PosthocMarglik, Trainer
 
 from .conftest import FAST, Nets
 
@@ -45,20 +46,53 @@ def test_bad_options_raise(make):
         make()
 
 
+def test_noise_is_fixed_by_default(data1):
+    X, Y = data1
+    Y = 3.0 * Y
+    want = 1e-3 * Y.var().item()
+
+    for trainer in (FAST, OnlineMarglik(epochs=10, marglik_frequency=5, lr=1e-2)):
+        assert trainer.noise == 1e-3
+        model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
+
+        assert model.noise_variance.item() == pytest.approx(want, rel=1e-6)
+
+
+def test_default_noise_is_relative_to_the_transformed_outcomes(data1):
+    from botorch.models.transforms.outcome import Standardize
+
+    X, Y = data1
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, 3.0 * Y, trainer=FAST, outcome_transform=Standardize(m=1)
+    )
+
+    assert model.noise_variance.item() == pytest.approx(1e-3, rel=1e-6)
+
+
+def test_bad_trainer_noise_raises():
+    for make in (PosthocMarglik, OnlineMarglik):
+        for bad in (0.0, -1.0, math.inf, math.nan):
+            with pytest.raises(ValueError, match="noise"):
+                make(noise=bad)
+
+
 def test_posthoc_learns_sigma_and_prior(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, Y, trainer=dataclasses.replace(FAST, noise=None)
+    )
     post = model.laplace_posterior
 
     assert isinstance(post.likelihood, lk.Gaussian)
     assert post.likelihood.sigma.numel() == 1
     assert post.likelihood.sigma.item() != 1.0
+    assert post.likelihood.sigma.item() ** 2 != pytest.approx(1e-3 * Y.var().item())
     assert post.prior.tunable().item() != 1.0
 
 
 def test_fixed_noise_is_kept_and_the_prior_is_tuned(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, train_Yvar=0.09, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, train_Yvar=0.09, trainer=FAST)
     post = model.laplace_posterior
 
     assert post.likelihood.sigma.item() == pytest.approx(0.3)
@@ -81,7 +115,7 @@ def test_bad_noise_raises(data1, var):
     X, Y = data1
 
     with pytest.raises(ValueError, match="train_Yvar"):
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
 
 
 def test_float_noise_keeps_its_value_in_float64(data1):
@@ -97,7 +131,7 @@ def test_float_noise_keeps_its_value_in_float64(data1):
     torch.set_default_dtype(torch.float32)  # a float32 detour would round 0.05
 
     try:
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, train_Yvar=0.05, trainer=trainer)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, train_Yvar=0.05, trainer=trainer)
     finally:
         torch.set_default_dtype(old)
 
@@ -109,7 +143,7 @@ def test_noise_varying_over_points_raises(data1):
     var = torch.linspace(0.1, 0.2, Y.shape[0]).unsqueeze(-1)
 
     with pytest.raises(ValueError, match=r"one noise variance.*got values from 0\.1 to 0\.2"):
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
 
 
 @pytest.mark.parametrize("shape", [(12,), (12, 2), (1, 1), (3,)])
@@ -120,7 +154,7 @@ def test_noise_of_another_shape_raises_before_training(data1, shape):
     var = torch.full(shape, 0.1)
 
     with pytest.raises(ValueError, match=r"train_Yvar of shape \[12, 1\]"):
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, train_Yvar=var, trainer=FAST)
 
 
 def test_constant_noise_made_per_outcome_by_standardize_says_so(data3):
@@ -132,7 +166,7 @@ def test_constant_noise_made_per_outcome_by_standardize_says_so(data3):
     Y = Y * torch.tensor([1.0, 3.0, 5.0])
 
     with pytest.raises(ValueError, match="Standardize"):
-        LaplaceBNNSurrogate(
+        LaplaceBoTorchSurrogate(
             Nets(3, 3)(),
             X,
             Y,
@@ -150,7 +184,7 @@ def test_data_by_keyword_and_noise_through_the_outcome_transform(data1):
 
     X, Y = data1
     Y = 3.0 * Y
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         net=Nets(3, 1)(),
         train_X=X,
         train_Y=Y,
@@ -171,19 +205,19 @@ def test_construct_inputs_builds_the_model(data1):
     dataset = SupervisedDataset(
         X, Y, Yvar=torch.full_like(Y, 0.04), feature_names=["a", "b", "c"], outcome_names=["y"]
     )
-    inputs = LaplaceBNNSurrogate.construct_inputs(dataset, net=Nets(3, 1)(), trainer=FAST)
-    model = LaplaceBNNSurrogate(**inputs)
+    inputs = LaplaceBoTorchSurrogate.construct_inputs(dataset, net=Nets(3, 1)(), trainer=FAST)
+    model = LaplaceBoTorchSurrogate(**inputs)
 
     assert set(inputs) == {"train_X", "train_Y", "train_Yvar", "net", "trainer"}
     assert model.noise_variance.item() == pytest.approx(0.04)
 
     with pytest.raises(ValueError, match="net="):
-        LaplaceBNNSurrogate.construct_inputs(dataset)
+        LaplaceBoTorchSurrogate.construct_inputs(dataset)
 
 
 def test_last_layer(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(), X, Y, trainer=PosthocMarglik(epochs=5, subset=lk.subsets.last_layer)
     )
 
@@ -197,11 +231,11 @@ def test_manual_seed_makes_a_fit_repeatable(data1):
         return torch.nn.Sequential(torch.nn.Linear(3, 8), torch.nn.Tanh(), torch.nn.Linear(8, 1))
 
     torch.manual_seed(4)
-    a = LaplaceBNNSurrogate(make(), X, Y, trainer=FAST)
+    a = LaplaceBoTorchSurrogate(make(), X, Y, trainer=FAST)
     torch.manual_seed(4)
-    b = LaplaceBNNSurrogate(make(), X, Y, trainer=FAST)
+    b = LaplaceBoTorchSurrogate(make(), X, Y, trainer=FAST)
     torch.manual_seed(5)
-    c = LaplaceBNNSurrogate(make(), X, Y, trainer=FAST)
+    c = LaplaceBoTorchSurrogate(make(), X, Y, trainer=FAST)
 
     assert all(
         torch.equal(a.laplace_posterior.mean[k], b.laplace_posterior.mean[k])
@@ -215,19 +249,19 @@ def test_manual_seed_makes_a_fit_repeatable(data1):
 
 def test_marglik_trainer(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(
-        Nets(3, 1)(), X, Y, trainer=OnlineMarglik(epochs=20, marglik_frequency=5, lr=1e-2)
-    )
+    trainer = OnlineMarglik(epochs=20, marglik_frequency=5, lr=1e-2, noise=None)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
     post = model.laplace_posterior
 
     assert isinstance(post.likelihood, lk.Gaussian)
     assert post.likelihood.sigma.item() != 1.0
+    assert post.likelihood.sigma.item() ** 2 != pytest.approx(1e-3 * Y.var().item())
     assert torch.isfinite(model.posterior(X).mean).all()
 
 
 def test_marglik_trainer_fixed_sigma(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(
+    model = LaplaceBoTorchSurrogate(
         Nets(3, 1)(),
         X,
         Y,
@@ -249,7 +283,7 @@ def test_custom_trainer_gets_the_given_net(data1):
 
         return lk.laplace(net, [(train_X, train_Y)], lik, subset=lk.subsets.all)
 
-    model = LaplaceBNNSurrogate(nets(), X, Y, trainer=trainer)
+    model = LaplaceBoTorchSurrogate(nets(), X, Y, trainer=trainer)
     ((net, X_, Y_, var),) = calls
 
     assert net is nets.made[-1] and var is None
@@ -269,7 +303,7 @@ def test_trainer_must_return_a_gaussian_posterior(data1):
         )
 
     with pytest.raises(lk.StructureError, match="Gaussian"):
-        LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=trainer)
 
 
 @pytest.mark.parametrize("shapes", [((12, 3), (12,)), ((2, 12, 3), (2, 12, 1)), ((12, 3), (11, 1))])
@@ -277,7 +311,7 @@ def test_bad_data_raises(shapes):
     xs, ys = shapes
 
     with pytest.raises(ValueError, match="train_X|train_Y"):
-        LaplaceBNNSurrogate(Nets(3, 1)(), torch.rand(xs), torch.rand(ys), trainer=FAST)
+        LaplaceBoTorchSurrogate(Nets(3, 1)(), torch.rand(xs), torch.rand(ys), trainer=FAST)
 
 
 @pytest.mark.parametrize(
@@ -287,7 +321,7 @@ def test_bad_data_raises(shapes):
 def test_curvature_methods(data3, approx, trainer):
     X, Y = data3
     t = trainer(epochs=10, lr=1e-2, hessian_approx=approx)
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=t)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=t)
     post = model.posterior(torch.rand(4, 2, 3))
 
     assert torch.isfinite(post.mean).all()

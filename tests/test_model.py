@@ -9,7 +9,7 @@ import torch
 from botorch.models.transforms.input import Normalize
 from botorch.models.transforms.outcome import Standardize
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 from .conftest import FAST, Nets
 
@@ -20,7 +20,7 @@ from .conftest import FAST, Nets
 def test_output_indices_keep_their_order(data3, transform):
     X, Y = data3
     tf = {"outcome_transform": Standardize(m=3)} if transform else {}
-    model = LaplaceBNNSurrogate(Nets(3, 3)(), X, Y, trainer=FAST, **tf)
+    model = LaplaceBoTorchSurrogate(Nets(3, 3)(), X, Y, trainer=FAST, **tf)
     Xq = torch.rand(5, 2, 3)
     order = [2, 0, 1]
 
@@ -41,7 +41,7 @@ def test_output_indices_keep_their_order(data3, transform):
 def test_the_network_is_a_submodule(data1):
     X, Y = data1
     net = Nets(3, 1)()
-    model = LaplaceBNNSurrogate(net, X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(net, X, Y, trainer=FAST)
 
     own = {id(p) for p in net.parameters()}
 
@@ -51,7 +51,9 @@ def test_the_network_is_a_submodule(data1):
 
 def test_to_converts_the_network_and_the_posterior(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3))
+    model = LaplaceBoTorchSurrogate(
+        Nets(3, 1)(), X, Y, trainer=FAST, input_transform=Normalize(d=3)
+    )
     Xq = torch.rand(4, 3)
     want = model.posterior(Xq).mean
 
@@ -68,7 +70,7 @@ def test_to_converts_the_network_and_the_posterior(data1):
 
 def test_load_state_dict_restores_the_network(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     saved = copy.deepcopy(model.state_dict())
     Xq = torch.rand(4, 3)
     want = model.posterior(Xq).mean
@@ -90,7 +92,7 @@ def test_load_state_dict_restores_the_network(data1):
 
 def test_joint_posterior_matches_the_batched_marginals(data1):
     X, Y = data1
-    model = LaplaceBNNSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
+    model = LaplaceBoTorchSurrogate(Nets(3, 1)(), X, Y, trainer=FAST)
     Xq = torch.rand(7, 3)
 
     joint = model.posterior(Xq)
@@ -104,14 +106,14 @@ _PEAK = """
 import resource, sys
 import torch
 from torch import nn
-from laplacekit_bayesopt import LaplaceBNNSurrogate, PosthocMarglik
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate, PosthocMarglik
 
 torch.set_default_dtype(torch.float64)
 torch.manual_seed(0)
 X = torch.rand(20, 6)
 Y = X.sin().sum(-1, keepdim=True)
-net = nn.Sequential(nn.Linear(6, 50), nn.ReLU(), nn.Linear(50, 50), nn.ReLU(), nn.Linear(50, 1))
-model = LaplaceBNNSurrogate(net, X, Y, trainer=PosthocMarglik(epochs=5))
+net = nn.Sequential(nn.Linear(6, 50), nn.Tanh(), nn.Linear(50, 50), nn.Tanh(), nn.Linear(50, 1))
+model = LaplaceBoTorchSurrogate(net, X, Y, trainer=PosthocMarglik(epochs=5))
 n = int(sys.argv[1])
 before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 model.posterior(torch.rand(n, 6))

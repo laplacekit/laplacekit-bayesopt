@@ -1,8 +1,9 @@
 # laplacekit-bayesopt
 
-A <code><b>laplacekit</b></code>-based library for Bayesian optimization (BO) with [BoTorch](https://botorch.org).
-Essentially, a drop-in alternative for Gaussian process (GP) surrogates.
-Here, the surrogate is a [Laplace-approximated Bayesian neural network (BNN)](https://openreview.net/forum?id=gDcaUj4Myhn).
+Bayesian optimization (BO) with Laplace-approximated Bayesian neural networks as surrogates, built on <code><b>laplacekit</b></code>.
+
+- **With [BoTorch](https://botorch.org):** `LaplaceBoTorchSurrogate` is a drop-in alternative to Gaussian process (GP) surrogates such as `SingleTaskGP`, for single- and multi-objective BO. Your BoTorch loop stays the same.
+- **Without BoTorch:** `LaplaceDiscreteSurrogate` scores a discrete set of candidates, which need not be vectors (texts, molecules, etc.), and the network can be a pretrained language model.
 
 ## Install
 
@@ -10,35 +11,30 @@ Here, the surrogate is a [Laplace-approximated Bayesian neural network (BNN)](ht
 pip install laplacekit-bayesopt
 ```
 
+For language models:
+
+```bash
+pip install "laplacekit-bayesopt[llm]"
+```
+
 ## Usage
 
-`LaplaceBNNSurrogate` is a BoTorch `Model`.
-Use it in a BoTorch loop in place of standard BoTorch models such as `SingleTaskGP`, etc.
+The [Quickstart](https://bayesopt.laplacekit.org/quickstart/basics.html) has the full examples, with and without BoTorch, and the [Reference](https://bayesopt.laplacekit.org/reference/) explains every option.
+For the Laplace approximation itself, see [laplacekit.org](https://laplacekit.org).
+
+### Continuous BO with BoTorch
+
+The surrogate takes the place of a BoTorch model, and everything else in the loop stays the same:
 
 ```python
-import torch
-from botorch.acquisition import LogExpectedImprovement
-from botorch.models.transforms.input import Normalize
-from botorch.models.transforms.outcome import Standardize
-from botorch.optim import optimize_acqf
-from torch import nn
+import laplacekit_bayesopt as lkbo
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
-
-
-def make_net():
-    return nn.Sequential(
-        nn.Linear(2, 50),
-        nn.ReLU(),
-        nn.Linear(50, 50),
-        nn.ReLU(),
-        nn.Linear(50, 1),
-    )
-
+# Load data etc. here
+...
 
 for _ in range(rounds):
-    # The only difference!
-    model = LaplaceBNNSurrogate(
+    # Change your model
+    model = lkbo.LaplaceBoTorchSurrogate(
         make_net(),
         train_X,
         train_Y,
@@ -46,53 +42,44 @@ for _ in range(rounds):
         outcome_transform=Standardize(m=1),
     )
 
-    # Everything below stays the same!
+    # Everything else stays the same!
     acq = LogExpectedImprovement(model, best_f=train_Y.max())
-    x, _ = optimize_acqf(acq, bounds=bounds, q=1, num_restarts=10, raw_samples=20)
-    train_X, train_Y = torch.cat([train_X, x]), torch.cat([train_Y, objective(x)])
+    x, _ = optimize_acqf(acq, bounds=bounds, q=1, num_restarts=10, raw_samples=64)
+    train_X = torch.cat([train_X, x])
+    train_Y = torch.cat([train_Y, objective(x)])
 ```
 
-As with standard BoTorch models, we build a new model in each iteration.
-The posterior by default is the linearized Laplace approximation (which is theoretically a Gaussian process!) with KFAC.
+### Discrete BO with LLM surrogates
 
-### Training
-
-Since the surrogate is a neural network, it needs to be trained.
-A `Trainer` object does this for us, and there are two options (see the [paper](https://openreview.net/forum?id=gDcaUj4Myhn))
-
-| Trainer                      | What it does                                                                                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PosthocMarglik()` (default) | Adam on the mean squared error, then tunes the prior precision and the noise on the marginal likelihood. Cheaper, but theoretically less correct.          |
-| `OnlineMarglik()`            | Tunes the prior precision and the noise during training ([Immer et al. 2021](https://arxiv.org/abs/2104.04975)). More expensive, but theoretically better. At small n, it often ends with a network that predicts a constant. |
-
-Various options are available---see docstrings.
-For the Laplace approximation itself, refer to <https://laplacekit.org>.
-
-Example:
+You can reproduce LAPEFT for molecular optimization over a discrete pool of candidates ([Kristiadi et al., 2024](https://arxiv.org/abs/2402.05015)) with a few lines of code:
 
 ```python
-from laplacekit_bayesopt import PosthocMarglik
+import laplacekit_bayesopt as lkbo
 
-trainer = PosthocMarglik(epochs=500, lr=0.01)
+# Load data etc. here
+...
 
-model = LaplaceBNNSurrogate(make_net(), train_X, train_Y, trainer=trainer)
+for i in range(3):
+    model = lkbo.LaplaceDiscreteSurrogate(
+        lkbo.LoRARegressor(),
+        [smiles[j] for j in seen],
+        y[seen],
+    )
+
+    pending = [j for j in range(len(smiles)) if j not in seen]
+    pred = model.predict([smiles[j] for j in pending])
+    ei = lkbo.discrete_acqf.expected_improvement(pred, best=y[seen].min(), maximize=False)
+    seen.append(pending[ei.argmax()])
+
+    print(f"round {i + 1}: best = {y[seen].min():.3f}")
 ```
-
-> [!NOTE]
-> On a small noise-free problem, the marginal likelihood tends to explain part of the outcomes as noise, so the default surrogate is wide rather than overconfident.
-> Two settings can leave far too little uncertainty for the acquisition: a small fixed `train_Yvar`, which takes that noise away, and `subset=lk.subsets.last_layer`, with which the tuned noise came out hundreds of times smaller.
-> On Hartmann6 with 15 points, both gave posterior standard deviations 15 to 40 times smaller than the test error.
-
-## Example Usages
-
-See the [`examples/` directory](https://github.com/laplacekit/laplacekit-bayesopt/tree/main/examples).
 
 ## Development
 
 ```bash
 make sync    # uv sync
 make check   # ruff, ty, pytest
-make examples
+make docs    # the docs site, in docs/_site
 ```
 
 ## Citation
@@ -103,5 +90,12 @@ make examples
   author={Kristiadi, Agustinus and Immer, Alexander and Eschenhagen, Runa and Fortuin, Vincent},
   booktitle={AABI},
   year={2023}
+}
+
+@inproceedings{kristiadi2024sober,
+  title={A Sober Look at {LLMs} for Material Discovery: Are They Actually Good for {B}ayesian Optimization Over Molecules?},
+  author={Kristiadi, Agustinus and Strieth-Kalthoff, Felix and Skreta, Marta and Poupart, Pascal and Aspuru-Guzik, Al{\'a}n and Pleiss, Geoff},
+  booktitle={ICML},
+  year={2024}
 }
 ```

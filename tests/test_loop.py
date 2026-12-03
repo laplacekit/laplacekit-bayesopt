@@ -13,7 +13,7 @@ from botorch.models.transforms.outcome import Standardize
 from botorch.optim import optimize_acqf, optimize_acqf_discrete
 from botorch.utils.sampling import draw_sobol_samples
 
-from laplacekit_bayesopt import LaplaceBNNSurrogate
+from laplacekit_bayesopt import LaplaceBoTorchSurrogate
 
 from .conftest import FAST, Nets
 
@@ -25,7 +25,7 @@ def surrogate(data):
 
     # A new transform per model, as in BoTorch's tutorials.
 
-    return LaplaceBNNSurrogate(
+    return LaplaceBoTorchSurrogate(
         Nets(3, 1)(),
         X,
         Y,

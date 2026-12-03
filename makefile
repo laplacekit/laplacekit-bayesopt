@@ -1,13 +1,18 @@
 # Everything runs through uv, so the tools come from the project's venv.
+# Quarto too: the `quarto-cli` package in the docs group ships the binary.
 UV ?= uv run
+QUARTO ?= $(UV) --group docs quarto
+export QUARTO_PYTHON ?= $(CURDIR)/.venv/bin/python
 
 TESTS ?= tests
 ARGS ?=
+# Port for `make docs-serve`; override with `make docs-serve PORT=...`.
+PORT ?= 4200
 
-.PHONY: sync test lint fix typecheck check examples
+.PHONY: sync test lint fix typecheck check examples docs-reference docs docs-full docs-serve docs-pages clean
 
 sync:
-	uv sync
+	uv sync --group docs
 
 # Examples:
 #   make test
@@ -32,3 +37,41 @@ check: lint typecheck test
 # Runs every example; a few minutes on a CPU.
 examples:
 	for f in examples/*.py; do echo "== $$f"; $(UV) python $$f || exit 1; done
+
+# torch warns about `torch.jit.script` on newer Pythons when linear_operator (through
+# BoTorch) calls it. Not ours, so the docs kernels ignore that one message.
+docs-reference docs docs-serve: export PYTHONWARNINGS = ignore:`torch.jit.script` is not supported:FutureWarning:torch.jit._script
+
+docs-reference:
+	$(UV) --group docs python docs/quartodoc_build.py build --config docs/_quarto.yml
+
+# Shiki, for the post-render highlighting step, pinned by docs/package-lock.json.
+docs/node_modules/.package-lock.json: docs/package-lock.json
+	npm ci --prefix docs --no-audit --no-fund
+
+# Pages are frozen (`freeze: auto` in docs/_quarto.yml): a page re-executes only
+# when its source changed; the others reuse their outputs in docs/_freeze/.
+docs: docs-reference docs/node_modules/.package-lock.json
+	$(QUARTO) render docs
+	$(UV) --group docs python docs/llms_txt.py
+
+# Drops the frozen outputs, so every page re-executes (the language-model page takes
+# a few minutes on a CPU).
+docs-full:
+	rm -rf docs/_freeze
+	$(MAKE) docs
+
+# Cloudflare Pages' build (`pip install uv && make docs-pages`). The pages render from
+# docs/_freeze/, so nothing executes and only the docs group is installed, without torch.
+# It gets its own venv, so a local run leaves .venv alone.
+docs-pages: export UV_PROJECT_ENVIRONMENT = $(CURDIR)/.venv-docs
+docs-pages:
+	uv sync --only-group docs --no-install-project
+	PYTHONPATH=src $(MAKE) docs UV="uv run --no-sync" QUARTO_PYTHON=$(CURDIR)/.venv-docs/bin/python
+
+# Live preview with reload, at http://localhost:$(PORT).
+docs-serve: docs-reference docs/node_modules/.package-lock.json
+	$(QUARTO) preview docs --port $(PORT)
+
+clean:
+	rm -rf docs/_site docs/reference docs/objects.json docs/.quarto docs/node_modules .pytest_cache .ruff_cache

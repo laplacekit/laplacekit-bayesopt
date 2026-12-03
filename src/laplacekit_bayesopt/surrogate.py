@@ -3,13 +3,12 @@ r"""The BoTorch surrogate: a linearized Laplace posterior as a BoTorch `Model`.
 The linearized Laplace posterior is a Gaussian process. With $f(x; \mu)$ the network at
 the posterior mean, $J(x)$ its Jacobian with respect to the weights, and $\Sigma$ the
 weight covariance, the outputs at any inputs are jointly Gaussian with mean $f(x; \mu)$
-and covariance $J(x) \Sigma J(x')^\top$. `LaplaceBNNSurrogate.posterior` returns that joint
-Gaussian, and `LaplaceBNNSurrogate.condition_on_observations` conditions it on new points as a
+and covariance $J(x) \Sigma J(x')^\top$. `LaplaceBoTorchSurrogate.posterior` returns that joint
+Gaussian, and `LaplaceBoTorchSurrogate.condition_on_observations` conditions it on new points as a
 GP would, without training.
 """
 
 import dataclasses
-import warnings
 from collections.abc import Callable
 from typing import Any, Self, cast
 
@@ -30,13 +29,15 @@ from torch.func import jacrev, vmap
 import laplacekit as lk
 from laplacekit.core import (
     HasCovMany,
-    LaplacePosterior,
+    HasVersions,
     Params,
     StructureError,
+    WeightPosterior,
 )
+from laplacekit_bayesopt.core import _warn_if_constant
 from laplacekit_bayesopt.training import PosthocMarglik, Trainer
 
-__all__ = ["LaplaceBNNSurrogate"]
+__all__ = ["LaplaceBoTorchSurrogate"]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,20 +55,24 @@ class _Conditioning:
 
 def _check_data(X: Tensor, Y: Tensor, Yvar: float | Tensor | None) -> None:
     if X.ndim != 2:
-        raise ValueError(f"LaplaceBNNSurrogate needs train_X of shape [n, d], got {tuple(X.shape)}")
+        raise ValueError(
+            f"LaplaceBoTorchSurrogate needs train_X of shape [n, d], got {tuple(X.shape)}"
+        )
 
     if Y.ndim != 2:
-        raise ValueError(f"LaplaceBNNSurrogate needs train_Y of shape [n, m], got {tuple(Y.shape)}")
+        raise ValueError(
+            f"LaplaceBoTorchSurrogate needs train_Y of shape [n, m], got {tuple(Y.shape)}"
+        )
 
     if X.shape[0] != Y.shape[0]:
         raise ValueError(
-            f"LaplaceBNNSurrogate needs as many rows in train_Y as in train_X, got "
+            f"LaplaceBoTorchSurrogate needs as many rows in train_Y as in train_X, got "
             f"{Y.shape[0]} and {X.shape[0]}"
         )
 
     if isinstance(Yvar, Tensor) and Yvar.ndim != 0 and Yvar.shape != Y.shape:
         raise ValueError(
-            f"LaplaceBNNSurrogate needs a float, a 0-dim tensor or train_Yvar of shape "
+            f"LaplaceBoTorchSurrogate needs a float, a 0-dim tensor or train_Yvar of shape "
             f"{list(Y.shape)} (that of train_Y), got {list(Yvar.shape)}"
         )
 
@@ -87,24 +92,24 @@ def _noise_variance(train_Yvar: Tensor, given: Tensor) -> float:
 
     if not bool(torch.isfinite(var).all()) or not bool((var > 0).all()):
         raise ValueError(
-            "LaplaceBNNSurrogate needs a positive finite train_Yvar, got "
+            "LaplaceBoTorchSurrogate needs a positive finite train_Yvar, got "
             f"{var.flatten()[:4].tolist()}"
         )
 
     if not _constant(var) and _constant(given.detach()):
         raise ValueError(
-            "LaplaceBNNSurrogate supports one noise variance for every point and outcome, but "
+            "LaplaceBoTorchSurrogate supports one noise variance for every point and outcome, but "
             "the outcome transform (per-outcome Standardize) divides train_Yvar by each "
             "outcome's variance, so the transformed variance differs between outcomes; pass "
-            "train_Yvar=None to learn the noise, or standardize the outcomes yourself; got "
+            "train_Yvar=None for the trainer's noise, or standardize the outcomes yourself; got "
             f"transformed values from {float(var.min()):.4g} to {float(var.max()):.4g}"
         )
 
     if not _constant(var):
         raise ValueError(
-            "LaplaceBNNSurrogate supports one noise variance for every point and outcome (after "
-            "the outcome transform); pass a constant train_Yvar, or None to learn the noise; "
-            f"got values from {float(var.min()):.4g} to {float(var.max()):.4g}"
+            "LaplaceBoTorchSurrogate supports one noise variance for every point and outcome "
+            "(after the outcome transform); pass a constant train_Yvar, or None for the "
+            f"trainer's noise; got values from {float(var.min()):.4g} to {float(var.max()):.4g}"
         )
 
     return float(var.reshape(-1)[0])
@@ -119,42 +124,10 @@ _JACOBIAN_ENTRIES = 2**22
 that `_joint` holds at once, unless one set of points alone needs more."""
 
 
-_CONSTANT = 1e-6
-"""Below this spread of the fitted mean, relative to the outcomes', the network is constant."""
-
-
-def _warn_if_constant(post: LaplacePosterior[Any, Any, lk.Gaussian], X: Tensor, Y: Tensor) -> None:
-    """Warn when the trained network predicts one value although the outcomes vary."""
-
-    if X.shape[0] < 2:
-        return
-
-    spread = Y.detach().std(0)
-
-    if not bool((spread > 0).any()):
-        return
-
-    with torch.no_grad():
-        mean = torch.as_tensor(post.model(post.mean, X))
-
-    if bool((mean.std(0) <= _CONSTANT * spread).all()):
-        warnings.warn(
-            "LaplaceBNNSurrogate: the trained network's mean is the same at every training "
-            "input, so the surrogate explains the outcomes as noise (noise variance "
-            f"{float(post.likelihood.sigma.reshape(()) ** 2):.3g} in the transformed space), "
-            "and acquisition functions get no signal from its mean. OnlineMarglik does this "
-            "often at small "
-            "n, since its marginal-likelihood steps shrink the weights to zero; "
-            "PosthocMarglik, or a smaller lr, usually avoids it",
-            UserWarning,
-            stacklevel=3,
-        )
-
-
-def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
-    if not isinstance(post, LaplacePosterior):
+def _check_posterior(post: object) -> WeightPosterior:
+    if not isinstance(post, WeightPosterior):
         raise StructureError(
-            f"the trainer must return a LaplacePosterior, got {type(post).__name__}"
+            f"the trainer must return a weight posterior, got {type(post).__name__}"
         )
 
     lik = post.likelihood
@@ -168,7 +141,27 @@ def _check_posterior(post: object) -> LaplacePosterior[Any, Any, lk.Gaussian]:
     return post
 
 
-class LaplaceBNNSurrogate(Model, FantasizeMixin):
+def _retake_versions(post: WeightPosterior) -> WeightPosterior:
+    """The posterior with its version counters taken anew, after its tensors were replaced.
+
+    Posteriors record different parameters: laplacekit's own record the mean and the
+    module's other parameters, and laplacekit-gp's only the module's fixed parameters. So
+    the same names are taken again, each from the tensor the posterior's check reads.
+    """
+
+    old = getattr(post, "versions", None)
+
+    if old is None:
+        return post
+
+    module = post.model.module
+    live = dict(module.named_parameters()) if module is not None else {}
+    versions = {n: (post.mean[n] if n in post.mean else live[n])._version for n in old}
+
+    return lk.replace(post, versions=versions)
+
+
+class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
     r"""A Laplace-approximated neural network as a BoTorch model.
 
     Build it from the data, as any BoTorch model, and use it wherever BoTorch takes a
@@ -179,7 +172,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
 
     ```python
     for _ in range(rounds):
-        model = LaplaceBNNSurrogate(
+        model = LaplaceBoTorchSurrogate(
             make_net(), train_X, train_Y, outcome_transform=Standardize(m=1)
         )
         acq = LogExpectedImprovement(model, best_f=train_Y.max())
@@ -208,8 +201,9 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         trainer: Trains the network and fits the Laplace approximation.
         train_Yvar: The observation noise variance, as in `SingleTaskGP`: a float or a
             tensor `[n, m]` in the space of `train_Y`, kept fixed. It goes through the
-            outcome transform with `train_Y`, and must then be one value. `None` learns the
-            noise on the marginal likelihood.
+            outcome transform with `train_Y`, and must then be one value. `None` leaves it
+            to the trainer: `PosthocMarglik` and `OnlineMarglik` fix it at `1e-3` times the
+            variance of the transformed outcomes, and with `noise=None`, tune it.
         input_transform: A BoTorch input transform, such as `Normalize(d=d)`.
         outcome_transform: A BoTorch outcome transform, such as `Standardize(m=m)`.
 
@@ -217,11 +211,11 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         ValueError: `train_X` is not `[n, d]`, `train_Y` is not `[n, m]` with the same `n`,
             or `train_Yvar` is not positive and finite, or not one value after the outcome
             transform.
-        StructureError: The trainer returned something other than a `LaplacePosterior` with
+        StructureError: The trainer returned something other than a weight posterior with
             an `lk.Gaussian` likelihood and a one-element `sigma`.
     """
 
-    laplace_posterior: LaplacePosterior[Any, Any, lk.Gaussian]
+    laplace_posterior: WeightPosterior
     train_X: Tensor
     train_Y: Tensor
 
@@ -262,7 +256,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
 
         noise = None if Yvar is None or given is None else _noise_variance(Yvar, given)
         post = _check_posterior(trainer(net, X_tf, Y_tf, train_Yvar=noise))
-        _warn_if_constant(post, X_tf, Y_tf)
+        _warn_if_constant(post, [X_tf], Y_tf)
         self._setup(post, train_X, train_Y, input_transform, outcome_transform, None)
 
     @classmethod
@@ -275,7 +269,8 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         """The constructor's arguments for a BoTorch dataset, as `Model.construct_inputs`.
 
         ```python
-        model = LaplaceBNNSurrogate(**LaplaceBNNSurrogate.construct_inputs(dataset, net=net))
+        inputs = LaplaceBoTorchSurrogate.construct_inputs(dataset, net=net)
+        model = LaplaceBoTorchSurrogate(**inputs)
         ```
 
         Args:
@@ -292,13 +287,13 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         """
 
         if net is None:
-            raise ValueError("LaplaceBNNSurrogate.construct_inputs needs the network: net=...")
+            raise ValueError("LaplaceBoTorchSurrogate.construct_inputs needs the network: net=...")
 
         return {**super().construct_inputs(training_data), "net": net, **kwargs}
 
     def _setup(
         self,
-        post: LaplacePosterior[Any, Any, lk.Gaussian],
+        post: WeightPosterior,
         train_X: Tensor,
         train_Y: Tensor,
         input_transform: InputTransform | None,
@@ -325,7 +320,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
             self.outcome_transform = outcome_transform
 
     @classmethod
-    def _conditioned(cls, base: "LaplaceBNNSurrogate", conditioning: _Conditioning) -> Self:
+    def _conditioned(cls, base: "LaplaceBoTorchSurrogate", conditioning: _Conditioning) -> Self:
         """A copy of `base` conditioned on points, without training."""
 
         new = cls.__new__(cls)
@@ -355,7 +350,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
             return fn(t) if isinstance(t, Tensor) else t
 
         post = lk.core.tree_map(move, self.laplace_posterior)
-        post = lk.replace(post, versions=lk.core.param_versions(post.model, post.mean))
+        post = _retake_versions(post)
         cond = self._conditioning
 
         if cond is not None:
@@ -392,7 +387,7 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
         """The noise variance of the transformed outcomes, learned or given, a 0-dim tensor."""
 
         # The constructor checked that the likelihood has a one-element sigma.
-        return self.laplace_posterior.likelihood.sigma.reshape(()) ** 2
+        return cast(lk.Gaussian, self.laplace_posterior.likelihood).sigma.reshape(()) ** 2
 
     def _set_transformed_inputs(self) -> None:
         # The training inputs are transformed once, in `__init__`; BoTorch's version would warn
@@ -411,7 +406,9 @@ class LaplaceBNNSurrogate(Model, FantasizeMixin):
 
         batch, q, m = X.shape[:-2], X.shape[-2], self.num_outputs
         post = self.laplace_posterior
-        post.check_versions()
+
+        if isinstance(post, HasVersions):
+            post.check_versions()
 
         points = X.reshape(-1, X.shape[-1])
         mean = torch.as_tensor(post.model(post.mean, points))

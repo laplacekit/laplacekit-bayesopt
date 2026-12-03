@@ -43,19 +43,26 @@ __all__ = ["LoRAFinetune", "LoRARegressor", "TextEncoder"]
 
 T5CHEM = "GT4SD/multitask-text-and-chemistry-t5-base-augm"
 
-# sentencepiece and protobuf load the T5 tokenizers (T5Chem's among them).
-_EXTRA = ("transformers", "peft", "laplacekit_transformers", "sentencepiece", "google.protobuf")
+# What each class imports from the llm extra. sentencepiece and protobuf load the T5
+# tokenizers (T5Chem's among them).
+_ENCODER = ("transformers", "sentencepiece", "google.protobuf")
+_REGRESSOR = (*_ENCODER, "peft")
+_FINETUNE = (*_REGRESSOR, "laplacekit_transformers")
 
 
-def _require_extra(who: str) -> None:
-    """Raise an ImportError that says how to install the `llm` extra, if it's missing."""
+def _require_extra(who: str, modules: tuple[str, ...]) -> None:
+    """Raise an ImportError that says how to install the `llm` extra, if a module is missing.
 
-    for module in _EXTRA:
+    Only a missing module is reported so. An installed module that fails to import raises
+    its own error.
+    """
+
+    for module in modules:
         try:
             importlib.import_module(module)
-        except ImportError as e:
+        except ModuleNotFoundError as e:
             raise ImportError(
-                f"{who} needs the llm extra ({module} is missing): "
+                f"{who} needs the llm extra ({e.name or module} is missing): "
                 'pip install "laplacekit-bayesopt[llm]"'
             ) from e
 
@@ -92,7 +99,7 @@ class TextEncoder(nn.Module):
         prompt: str | Callable[[str], str] | None = None,
         max_length: int | None = None,
     ) -> None:
-        _require_extra("TextEncoder")
+        _require_extra("TextEncoder", _ENCODER)
         super().__init__()
 
         from transformers import AutoConfig, AutoModel, AutoTokenizer
@@ -254,7 +261,7 @@ class LoRARegressor(nn.Module):
         hidden: int = 100,
         max_length: int | None = None,
     ) -> None:
-        _require_extra("LoRARegressor")
+        _require_extra("LoRARegressor", _REGRESSOR)
         super().__init__()
 
         from peft import LoraConfig, get_peft_model
@@ -357,7 +364,7 @@ class LoRAFinetune:
             The posterior over the adapters and the head.
         """
 
-        _require_extra("LoRAFinetune")
+        _require_extra("LoRAFinetune", _FINETUNE)
         net = cast(LoRARegressor, net)
         X, Y = train_X, train_Y
         n = Y.shape[0]

@@ -12,6 +12,8 @@
 # pip install "laplacekit-bayesopt[llm]" pandas
 # ```
 #
+# The model comes from the Hugging Face Hub, which may warn about unauthenticated requests: setting an `HF_TOKEN` silences the warning and raises the rate limit.
+#
 # As an example, we look for the molecule with the lowest redox potential among 300 from the Redox-MER dataset.
 # The molecules are SMILES strings.
 

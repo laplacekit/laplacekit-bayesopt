@@ -57,3 +57,9 @@ def test_health_reports_botorch_and_gpytorch():
     assert checks["botorch"].status == "ok"
     assert checks["botorch"].detail == metadata.version("botorch")
     assert checks["gpytorch"].status == "ok"
+
+
+def test_version_is_the_installed_one():
+    from importlib import metadata
+
+    assert laplacekit_bayesopt.__version__ == metadata.version("laplacekit-bayesopt")

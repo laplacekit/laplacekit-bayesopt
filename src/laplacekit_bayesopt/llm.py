@@ -27,6 +27,7 @@ Needs `pip install "laplacekit-bayesopt[llm]"`.
 
 import contextlib
 import dataclasses
+import importlib
 import math
 import warnings
 from collections.abc import Callable, Generator
@@ -41,6 +42,33 @@ from laplacekit.core import LaplacePosterior
 __all__ = ["LoRAFinetune", "LoRARegressor", "TextEncoder"]
 
 T5CHEM = "GT4SD/multitask-text-and-chemistry-t5-base-augm"
+
+# What each class imports from the llm extra. Tokenizer packages (sentencepiece, protobuf)
+# are left to Transformers, which names them when a model's tokenizer needs them.
+_ENCODER = ("transformers", "laplacekit_transformers")
+_REGRESSOR = (*_ENCODER, "peft")
+
+
+def _require_extra(who: str, modules: tuple[str, ...]) -> None:
+    """Raise an ImportError that says how to install the `llm` extra, if a module is missing.
+
+    Only the checked module itself being missing is reported so. A module that is
+    installed but fails to import, a missing dependency of its own included, raises its
+    own error.
+    """
+
+    for module in modules:
+        try:
+            importlib.import_module(module)
+        except ModuleNotFoundError as e:
+            if e.name not in (None, module) and not module.startswith(f"{e.name}."):
+                raise
+
+            raise ImportError(
+                f"{who} needs the llm extra ({module} is missing): "
+                'pip install "laplacekit-bayesopt[llm]"'
+            ) from e
+
 
 Pooling = Literal["mean", "last", "first"]
 
@@ -61,6 +89,9 @@ class TextEncoder(nn.Module):
             `{}` where the text goes (`"The redox potential of {} is"`) or a function.
             `None` tokenizes the texts as they are.
         max_length: Truncate longer texts to this many tokens. `None` keeps them whole.
+
+    Raises:
+        ImportError: The `llm` extra isn't installed.
     """
 
     def __init__(
@@ -71,6 +102,7 @@ class TextEncoder(nn.Module):
         prompt: str | Callable[[str], str] | None = None,
         max_length: int | None = None,
     ) -> None:
+        _require_extra("TextEncoder", _ENCODER)
         super().__init__()
 
         from transformers import AutoConfig, AutoModel, AutoTokenizer
@@ -214,6 +246,9 @@ class LoRARegressor(nn.Module):
             named `query` and `value`, `q` and `v`, or `q_proj` and `v_proj`.
         hidden: Units in each of the head's two hidden layers.
         max_length: As in `TextEncoder`.
+
+    Raises:
+        ImportError: The `llm` extra isn't installed.
     """
 
     def __init__(
@@ -229,6 +264,7 @@ class LoRARegressor(nn.Module):
         hidden: int = 100,
         max_length: int | None = None,
     ) -> None:
+        _require_extra("LoRARegressor", _REGRESSOR)
         super().__init__()
 
         from peft import LoraConfig, get_peft_model
@@ -331,6 +367,7 @@ class LoRAFinetune:
             The posterior over the adapters and the head.
         """
 
+        _require_extra("LoRAFinetune", _REGRESSOR)
         net = cast(LoRARegressor, net)
         X, Y = train_X, train_Y
         n = Y.shape[0]

@@ -6,14 +6,15 @@
 #
 # Since the surrogate is a neural network, it needs to be trained.
 # A `Trainer` does this for us: it trains the network, then fits the Laplace approximation.
-# There are two (see [Kristiadi et al. 2023](https://openreview.net/forum?id=gDcaUj4Myhn)):
+# There are three (see [Kristiadi et al. 2023](https://openreview.net/forum?id=gDcaUj4Myhn) for the first two):
 #
 # | Trainer | What it does |
 # |---|---|
 # | `PosthocMarglik()` (default) | Adam on the mean squared error, then tunes the prior precision on the marginal likelihood. Cheaper, but theoretically less correct. |
 # | `OnlineMarglik()` | Tunes the prior precision during training ([Immer et al. 2021](https://arxiv.org/abs/2104.04975)). More expensive, but theoretically better. |
+# | `FSPLaplace()` | Trains under a GP prior over functions, with the kernel tuned on a GP's marginal likelihood in each round. For objectives whose structure a kernel knows---see [Function-space priors](fsp.py). |
 #
-# Both take the number of epochs, the learning rate, the prior, the curvature, and so on---see the [reference](../reference/PosthocMarglik.qmd).
+# The first two take the number of epochs, the learning rate, the prior, the curvature, and so on---see the [reference](../reference/PosthocMarglik.qmd).
 # Let's compare them on Hartmann6 with 30 points.
 
 # %%
@@ -113,7 +114,7 @@ for name, trainer in trainers.items():
 # ::: {.callout-warning title="Too little uncertainty"}
 # The flip side: if the network fits the function poorly, a small fixed noise makes the surrogate overconfident.
 # On Hartmann6 with 15 to 30 points, the default gave posterior standard deviations 8 to 16 times smaller than the test error, and `PosthocMarglik(noise=1e-2)` gave 3 to 6 times.
-# `PosthocMarglik(subset=lk.subsets.last_layer, noise=None)` is worse still: its tuned noise comes out hundreds of times smaller, with standard deviations 12 to 55 times too small.
+# `PosthocMarglik(subset=lk.subsets.last_layer, noise=None)`, with `import laplacekit as lk`, is worse still: its tuned noise comes out hundreds of times smaller, with standard deviations 12 to 55 times too small.
 # :::
 #
 # ## Warm starts

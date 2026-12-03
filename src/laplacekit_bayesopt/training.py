@@ -104,9 +104,21 @@ class PosthocMarglik:
     is tuned along with the prior.
 
     ```python
-    trainer = PosthocMarglik(epochs=500, subset=lk.subsets.last_layer)
-    model = LaplaceBoTorchSurrogate(make_net(), train_X, train_Y, trainer=trainer)
+    import laplacekit as lk
+    from botorch.models.transforms.outcome import Standardize
+    from laplacekit_bayesopt import LaplaceBoTorchSurrogate, PosthocMarglik
+
+    trainer = PosthocMarglik(epochs=500, lr=0.01, hessian_approx=lk.DenseGGN())
+    model = LaplaceBoTorchSurrogate(
+        make_net(),
+        train_X,
+        train_Y,
+        trainer=trainer,
+        outcome_transform=Standardize(m=1),
+    )
     ```
+
+    Here and in the defaults, `lk` is `import laplacekit as lk`.
 
     Args:
         epochs: Passes over the data.

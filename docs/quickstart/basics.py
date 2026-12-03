@@ -7,6 +7,11 @@
 # `LaplaceBoTorchSurrogate` is a BoTorch `Model`.
 # Essentially, it's a drop-in alternative to `SingleTaskGP`: swap the model, and the rest of the BoTorch loop stays the same.
 # Let's look at the surrogate on a 1D problem first.
+# The plot needs matplotlib, on top of the package:
+#
+# ```bash
+# pip install laplacekit-bayesopt matplotlib
+# ```
 
 # %%
 import matplotlib.pyplot as plt

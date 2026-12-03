@@ -12,6 +12,7 @@
 #
 # As an example, let's take a draw from a GP whose kernel is periodic, with a cycle of length 0.2, plus a slow trend.
 # A network can't easily reproduce it from a few points.
+# As on [Basics](basics.py), the plot needs matplotlib.
 
 # %%
 import matplotlib.pyplot as plt

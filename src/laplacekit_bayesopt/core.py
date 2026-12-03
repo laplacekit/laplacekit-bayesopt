@@ -244,7 +244,7 @@ def _warn_if_constant(
             "learning rate too large for the network's inputs often does this (its units "
             "saturate or die), as does a tuned noise (noise=None) at small n. A smaller lr, "
             "such as "
-            "PosthocMarglik(lr=0.01), usually avoids it",
+            "PosthocMarglik(lr=0.01), usually avoids it.",
             UserWarning,
             stacklevel=3,
         )

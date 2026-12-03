@@ -15,6 +15,7 @@ candidate.
 
 import dataclasses
 import warnings
+from collections.abc import Iterator
 from typing import Any, Protocol, cast, runtime_checkable
 
 import torch
@@ -68,9 +69,14 @@ class LaplaceDiscreteSurrogate:
         y: The outcomes, `[n]` or `[n, m]`, as a tensor, a NumPy array or a list.
         trainer: Trains the network and fits the Laplace approximation. `None` takes the
             network's `default_trainer`, or `PosthocMarglik(epochs=500, lr=0.01)`.
-        noise: The noise variance of `y`, in its units, if known. `None` leaves it to the
+        noise: The noise variance of `y`, in its units, if known: one value for every
+            outcome, so the outcomes must have the same spread. `None` leaves it to the
             trainer, which fixes it at `1e-3` times the variance of `y` by default.
         batch_size: Inputs per chunk in `predict` and `sample`.
+
+    Raises:
+        ValueError: There are fewer than 2 outcomes, or `noise` is given for outcomes
+            whose standard deviations differ.
     """
 
     def __init__(
@@ -83,8 +89,9 @@ class LaplaceDiscreteSurrogate:
         noise: float | None = None,
         batch_size: int = 64,
     ) -> None:
-        dtype = next(net.parameters()).dtype
-        Y = torch.as_tensor(y, dtype=dtype)
+        param = next(net.parameters())
+        dtype = param.dtype
+        Y = torch.as_tensor(y, dtype=dtype, device=param.device)
         self._squeeze = Y.ndim == 1
         Y = Y.reshape(Y.shape[0], -1)
 
@@ -101,7 +108,15 @@ class LaplaceDiscreteSurrogate:
         if trainer is None:
             trainer = cast(Trainer, getattr(net, "default_trainer", None) or _DEFAULT_TRAINER)
 
-        Yvar = None if noise is None else float(noise / self._scale.pow(2).mean())
+        if noise is not None and not torch.allclose(self._scale, self._scale[0], rtol=1e-6):
+            raise ValueError(
+                "LaplaceDiscreteSurrogate supports one noise variance for every outcome, "
+                "but the outcomes are standardized one by one, so a known noise would differ "
+                "between them; pass noise=None for the trainer's, or give outcomes of equal "
+                f"spread; got standard deviations {self._scale.tolist()}"
+            )
+
+        Yvar = None if noise is None else float(noise / self._scale[0] ** 2)
         inputs, Y = self._prepare(X), (Y - self._loc) / self._scale
         self.posterior: WeightPosterior = trainer(net, inputs, Y, train_Yvar=Yvar)
         _warn_if_constant(self.posterior, inputs, Y, "LaplaceDiscreteSurrogate")
@@ -178,12 +193,15 @@ class LaplaceDiscreteSurrogate:
         if isinstance(self.net, Prepares):
             return self.net.prepare(X)
 
-        return torch.as_tensor(X, dtype=next(self.net.parameters()).dtype)
+        param = next(self.net.parameters())
 
-    def _chunks(self, X: Any) -> list[Inputs]:
-        n = len(X)
+        return torch.as_tensor(X, dtype=param.dtype, device=param.device)
 
-        return [self._prepare(X[i : i + self.batch_size]) for i in range(0, n, self.batch_size)]
+    def _chunks(self, X: Any) -> Iterator[Inputs]:
+        """The inputs, prepared one chunk at a time."""
+
+        for i in range(0, len(X), self.batch_size):
+            yield self._prepare(X[i : i + self.batch_size])
 
     def _out(self, t: Tensor) -> Tensor:
         return t.squeeze(-1) if self._squeeze else t

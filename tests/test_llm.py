@@ -108,3 +108,11 @@ def test_embeddings_make_fixed_features():
     model = LaplaceDiscreteSurrogate(net, X[:4], [1.0, 2.0, 1.5, 3.0])
 
     assert model.predict(X[4:]).mean.shape == (2,)
+
+
+def test_prepare_puts_the_tokens_on_the_models_device():
+    encoder = TextEncoder(TINY.format("BertModel")).to("meta")
+    tokens = encoder.prepare(TEXTS[:2])
+
+    assert all(t.device.type == "meta" for t in tokens.values())
+    assert tokens["input_ids"].dtype == torch.long

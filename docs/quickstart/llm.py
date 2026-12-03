@@ -6,10 +6,10 @@
 #
 # If the inputs are texts, the network can be a pretrained language model.
 # `LoRARegressor` puts LoRA adapters and a small head on one, as in [Kristiadi et al. 2024](https://arxiv.org/abs/2402.05015), and `LaplaceDiscreteSurrogate` finetunes it and fits the Laplace approximation over the adapters and the head.
-# It needs the `llm` extra:
+# It needs the `llm` extra (and pandas, for the data on this page):
 #
 # ```bash
-# pip install "laplacekit-bayesopt[llm]"
+# pip install "laplacekit-bayesopt[llm]" pandas
 # ```
 #
 # As an example, we look for the molecule with the lowest redox potential among 300 from the Redox-MER dataset.

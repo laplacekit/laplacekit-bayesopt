@@ -178,3 +178,14 @@ def test_the_default_kernel_is_an_ard_matern52(data):
 
     assert isinstance(kernel, ScaleKernel) and isinstance(kernel.base_kernel, MaternKernel)
     assert kernel.base_kernel.nu == 2.5 and kernel.base_kernel.lengthscale.shape[-1] == 2
+
+
+def test_the_kernel_is_tuned_in_the_units_of_the_outcomes(data):
+    X, Y = data
+    trainer = FSPLaplace(kernel=ScaleKernel(RBFKernel()).double(), restarts=1)
+    torch.manual_seed(0)
+    small = trainer._tune(X, Y, 1e-3 * Y.var().item()).outputscale.item()
+    torch.manual_seed(0)
+    large = trainer._tune(X, 10 * Y, 1e-1 * Y.var().item()).outputscale.item()
+
+    assert large / small == pytest.approx(100, rel=0.05)

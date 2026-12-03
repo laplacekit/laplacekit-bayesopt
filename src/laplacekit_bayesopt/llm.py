@@ -122,7 +122,7 @@ class TextEncoder(nn.Module):
             texts: A list of strings.
 
         Returns:
-            `{"input_ids", "attention_mask"}`, each `[N, L]`.
+            `{"input_ids", "attention_mask"}`, each `[N, L]`, on the model's device.
         """
 
         texts = [str(t) for t in texts]
@@ -140,7 +140,12 @@ class TextEncoder(nn.Module):
             return_tensors="pt",
         )
 
-        return {"input_ids": out["input_ids"], "attention_mask": out["attention_mask"]}
+        device = next(self.backbone.parameters()).device
+
+        return {
+            "input_ids": out["input_ids"].to(device),
+            "attention_mask": out["attention_mask"].to(device),
+        }
 
     def forward(self, input_ids: Tensor, attention_mask: Tensor) -> Tensor:
         """One vector per tokenized text, `[N, d]`."""

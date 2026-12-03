@@ -73,3 +73,42 @@ def test_a_constant_network_warns(data1):
 
     with pytest.warns(UserWarning, match="LaplaceDiscreteSurrogate: the trained network's mean"):
         LaplaceDiscreteSurrogate(Nets(3, 1)(), X, Y, trainer=constant)
+
+
+def test_known_noise_needs_outcomes_of_equal_spread(data3):
+    X, Y = data3
+    Y = (Y - Y.mean(0)) / Y.std(0)
+
+    with pytest.raises(ValueError, match="one noise variance"):
+        LaplaceDiscreteSurrogate(
+            Nets(3, 3)(), X, Y * torch.tensor([1.0, 10.0, 1.0]), noise=1.0, trainer=FAST
+        )
+
+    model = LaplaceDiscreteSurrogate(Nets(3, 3)(), X, 4.0 * Y, noise=1.0, trainer=FAST)
+    sigma = model.posterior.likelihood.sigma.reshape(())
+
+    assert (sigma**2 * 16.0).item() == pytest.approx(1.0, rel=1e-5)
+
+
+def test_inputs_are_prepared_one_chunk_at_a_time(data1):
+    X, Y = data1
+    calls = []
+
+    class Counting(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.net = Nets(3, 1)()
+
+        def prepare(self, rows):
+            calls.append(len(rows))
+            return torch.as_tensor(rows)
+
+        def forward(self, x):
+            return self.net(x)
+
+    model = LaplaceDiscreteSurrogate(Counting(), X, Y[:, 0], trainer=FAST, batch_size=4)
+    calls.clear()
+    chunks = model._chunks(X)
+    next(chunks)
+
+    assert calls == [4]

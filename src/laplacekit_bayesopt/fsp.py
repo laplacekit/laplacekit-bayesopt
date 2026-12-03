@@ -297,6 +297,9 @@ class FSPLaplace:
                     train_Yvar=torch.full_like(Y, var),
                     covar_module=kernel,
                     mean_module=gpytorch.means.ZeroMean(),
+                    # The kernel must be in the units the network trains in, so no
+                    # second standardization (SingleTaskGP's default).
+                    outcome_transform=None,
                 )
                 mll = ExactMarginalLogLikelihood(gp.likelihood, gp)
 

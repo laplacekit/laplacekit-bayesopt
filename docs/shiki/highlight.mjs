@@ -25,14 +25,18 @@ const THEMES = {
 const BLOCK = /<code class="sourceCode ([\w-]+)"[^>]*>([\s\S]*?)<\/code>/g;
 const LINE = /^<span id="([\w-]+)"><a href="#\1" aria-hidden="true" tabindex="-1"><\/a>([\s\S]*)<\/span>$/;
 
-const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"' };
+const ENTITY = /&(?:(amp|lt|gt|quot)|#(\d+)|#[xX]([0-9a-fA-F]+));/g;
 
+// One pass over the entities, so the text an entity decodes to is never decoded again
+// (a literal "&#39;" in an example stays as it is), and an invalid code point stays as
+// written instead of throwing.
 function unescape(html) {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e])
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  return html.replace(/<[^>]*>/g, "").replace(ENTITY, (e, name, dec, hex) => {
+    if (name) return ENTITIES[name];
+    const code = dec !== undefined ? Number(dec) : parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : e;
+  });
 }
 
 function escape(text) {

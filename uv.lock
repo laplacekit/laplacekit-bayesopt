@@ -1790,8 +1790,8 @@ wheels = [
 
 [[package]]
 name = "laplacekit"
-version = "1.1.0"
-source = { git = "https://github.com/laplacekit/laplacekit?rev=8109d88#8109d88e8646cf07b868ca5e1bdead5dcf560205" }
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "curvlinops-for-pytorch" },
     { name = "packaging" },
@@ -1799,10 +1799,14 @@ dependencies = [
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
     { name = "typing-extensions" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/6c/44/15481d84e981c960a570b9f9b3690567a545e50d67b74082fe226ab7e56b/laplacekit-1.2.0.tar.gz", hash = "sha256:4f8647966d28176b59bc9dddc3b2146dcb1f0a481a19da8296e02b6f063c3b31", size = 184164, upload-time = "2026-12-03T16:04:14.85Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3e/09/414e1401f2181e7071ac401bd8395857b1bbd69fdce90ce9a5ccdf6c2aae/laplacekit-1.2.0-py3-none-any.whl", hash = "sha256:f2e6ca41dc865c9f2b75414e620f1af15a58c811c28f8c7024b5823d889b5166", size = 201006, upload-time = "2026-12-03T16:04:13.525Z" },
+]
 
 [[package]]
 name = "laplacekit-bayesopt"
-version = "1.1.0"
+version = "1.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "botorch" },
@@ -1826,6 +1830,8 @@ dev = [
     { name = "pandas" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
     { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
     { name = "ty" },
@@ -1846,10 +1852,10 @@ docs = [
 requires-dist = [
     { name = "botorch", specifier = ">=0.16" },
     { name = "gpytorch", specifier = ">=1.14" },
-    { name = "laplacekit", git = "https://github.com/laplacekit/laplacekit?rev=8109d88" },
-    { name = "laplacekit-gp", git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fgp&rev=8109d88" },
-    { name = "laplacekit-marglik", git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fmarglik&rev=8109d88" },
-    { name = "laplacekit-transformers", extras = ["peft"], marker = "extra == 'llm'", git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Ftransformers&rev=8109d88" },
+    { name = "laplacekit", specifier = ">=1.2,<2" },
+    { name = "laplacekit-gp", specifier = ">=1.2,<2" },
+    { name = "laplacekit-marglik", specifier = ">=1.1,<2" },
+    { name = "laplacekit-transformers", extras = ["peft"], marker = "extra == 'llm'", specifier = ">=1.2,<2" },
     { name = "protobuf", marker = "extra == 'llm'", specifier = ">=5.0" },
     { name = "sentencepiece", marker = "extra == 'llm'", specifier = ">=0.2" },
     { name = "typing-extensions", specifier = ">=4.12" },
@@ -1862,6 +1868,7 @@ dev = [
     { name = "pandas", specifier = ">=2" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.14" },
+    { name = "torch", specifier = ">=2.15", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchvision", specifier = ">=0.29", index = "https://download.pytorch.org/whl/cpu" },
     { name = "ty", specifier = ">=0.0.104" },
 ]
@@ -1879,27 +1886,39 @@ docs = [
 
 [[package]]
 name = "laplacekit-gp"
-version = "1.1.0"
-source = { git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fgp&rev=8109d88#8109d88e8646cf07b868ca5e1bdead5dcf560205" }
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "laplacekit" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/56/0b/e82e7f656286cfc3f1c4c8e84440148a7584fd0ab971a72c7c831ae0b64c/laplacekit_gp-1.2.0.tar.gz", hash = "sha256:dfd8a2fe510f380e43323f07d726e4acedbe01faf5f1b60de9103a2e02818bee", size = 43705, upload-time = "2026-12-03T16:05:42.586Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/fd/07855939bb3424e908a280b889f63c7fe73bb935c08acb0c781d4eb8480e/laplacekit_gp-1.2.0-py3-none-any.whl", hash = "sha256:1df9730faeb902a2026bec686825040770b18b524148c196e19fea3c89d0e60a", size = 50121, upload-time = "2026-12-03T16:05:41.434Z" },
 ]
 
 [[package]]
 name = "laplacekit-marglik"
 version = "1.1.0"
-source = { git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Fmarglik&rev=8109d88#8109d88e8646cf07b868ca5e1bdead5dcf560205" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "laplacekit" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/51/ca/2338aaf84a8bfcca9404f993f738b9bbf7cf8311c6115dda77b857474d64/laplacekit_marglik-1.1.0.tar.gz", hash = "sha256:cd756ba6f572900fccd14ce4cfdf6ad78dbee4e7b19633757df5192c722537da", size = 9686, upload-time = "2026-12-01T14:45:58.882Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/94/9388960ae4204c61abc47ff3c4f2de2f9830274261c3d3cbb475ac681279/laplacekit_marglik-1.1.0-py3-none-any.whl", hash = "sha256:063f3b7acd081ad309e9ab46e183935e3f8b6bdecc356a2052c4e035d29c1c39", size = 11574, upload-time = "2026-12-01T14:45:58.056Z" },
 ]
 
 [[package]]
 name = "laplacekit-transformers"
-version = "1.1.0"
-source = { git = "https://github.com/laplacekit/laplacekit?subdirectory=plugins%2Ftransformers&rev=8109d88#8109d88e8646cf07b868ca5e1bdead5dcf560205" }
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "laplacekit" },
     { name = "transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/80/5f/1d00e0b482c8246d0e0652f54783eb08a9d29450ac67e2cf029a13e05d1d/laplacekit_transformers-1.2.0.tar.gz", hash = "sha256:11f3f17bb2f5b0ecd807e21ebc3f6d4a45559507b11175fcd1f84707ab0e9325", size = 14555, upload-time = "2026-12-03T16:19:18.676Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b7/24/a6ce38964260c0e478c04b674b4cebe536462951ea95c5b642d34b92f442/laplacekit_transformers-1.2.0-py3-none-any.whl", hash = "sha256:4a87ed8df785f5a32bb072a2185c341e58f1d644dba36c52513895db98139bea", size = 18051, upload-time = "2026-12-03T16:19:17.734Z" },
 ]
 
 [package.optional-dependencies]

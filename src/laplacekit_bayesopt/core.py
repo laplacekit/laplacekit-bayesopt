@@ -108,7 +108,7 @@ class LaplaceDiscreteSurrogate:
         if trainer is None:
             trainer = cast(Trainer, getattr(net, "default_trainer", None) or _DEFAULT_TRAINER)
 
-        if noise is not None and not torch.allclose(self._scale, self._scale[0], rtol=1e-6):
+        if noise is not None and not torch.allclose(self._scale, self._scale[0], rtol=1e-6, atol=0):
             raise ValueError(
                 "LaplaceDiscreteSurrogate supports one noise variance for every outcome, "
                 "but the outcomes are standardized one by one, so a known noise would differ "

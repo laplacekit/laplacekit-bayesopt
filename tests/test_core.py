@@ -112,3 +112,17 @@ def test_inputs_are_prepared_one_chunk_at_a_time(data1):
     next(chunks)
 
     assert calls == [4]
+
+
+def test_known_noise_check_holds_at_small_scales(data3):
+    X, Y = data3
+    Y = (Y - Y.mean(0)) / Y.std(0) * 1e-9
+
+    with pytest.raises(ValueError, match="one noise variance"):
+        LaplaceDiscreteSurrogate(
+            Nets(3, 3)().double(),
+            X.double(),
+            (Y * torch.tensor([1.0, 2.0, 1.0])).double(),
+            noise=1e-20,
+            trainer=FAST,
+        )

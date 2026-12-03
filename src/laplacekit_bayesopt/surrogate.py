@@ -256,7 +256,7 @@ class LaplaceBoTorchSurrogate(Model, FantasizeMixin):
 
         noise = None if Yvar is None or given is None else _noise_variance(Yvar, given)
         post = _check_posterior(trainer(net, X_tf, Y_tf, train_Yvar=noise))
-        _warn_if_constant(post, X_tf, Y_tf)
+        _warn_if_constant(post, [X_tf], Y_tf)
         self._setup(post, train_X, train_Y, input_transform, outcome_transform, None)
 
     @classmethod

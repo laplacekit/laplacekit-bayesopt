@@ -107,6 +107,10 @@ def test_inputs_are_prepared_one_chunk_at_a_time(data1):
             return self.net(x)
 
     model = LaplaceDiscreteSurrogate(Counting(), X, Y[:, 0], trainer=FAST, batch_size=4)
+
+    # All 12 at once for the trainer, then in chunks for the constant-network check.
+    assert calls == [12, 4, 4, 4]
+
     calls.clear()
     chunks = model._chunks(X)
     next(chunks)

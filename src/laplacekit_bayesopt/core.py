@@ -15,7 +15,7 @@ candidate.
 
 import dataclasses
 import warnings
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any, Protocol, cast, runtime_checkable
 
 import torch
@@ -119,7 +119,7 @@ class LaplaceDiscreteSurrogate:
         Yvar = None if noise is None else float(noise / self._scale[0] ** 2)
         inputs, Y = self._prepare(X), (Y - self._loc) / self._scale
         self.posterior: WeightPosterior = trainer(net, inputs, Y, train_Yvar=Yvar)
-        _warn_if_constant(self.posterior, inputs, Y, "LaplaceDiscreteSurrogate")
+        _warn_if_constant(self.posterior, self._chunks(X), Y, "LaplaceDiscreteSurrogate")
 
     def predict(self, X: Any) -> Prediction:
         """The posterior mean and standard deviation at `X`.
@@ -213,11 +213,15 @@ _CONSTANT = 1e-6
 
 def _warn_if_constant(
     post: WeightPosterior,
-    X: Inputs,
+    parts: Iterable[Inputs],
     Y: Tensor,
     who: str = "LaplaceBoTorchSurrogate",
 ) -> None:
-    """Warn when the trained network predicts one value although the outcomes vary."""
+    """Warn when the trained network predicts one value although the outcomes vary.
+
+    `parts` are the training inputs in chunks, in order, so a large network sees them
+    one chunk at a time.
+    """
 
     if Y.shape[0] < 2:
         return
@@ -228,7 +232,7 @@ def _warn_if_constant(
         return
 
     with torch.no_grad():
-        mean = torch.as_tensor(post.model(post.mean, X))
+        mean = torch.cat([torch.as_tensor(post.model(post.mean, X)) for X in parts])
 
     if bool((mean.std(0) <= _CONSTANT * spread).all()):
         warnings.warn(

@@ -116,3 +116,16 @@ def test_prepare_puts_the_tokens_on_the_models_device():
 
     assert all(t.device.type == "meta" for t in tokens.values())
     assert tokens["input_ids"].dtype == torch.long
+
+
+@pytest.mark.parametrize("missing", ["transformers", "peft", "laplacekit_transformers"])
+def test_a_missing_extra_says_how_to_install_it(monkeypatch, missing):
+    import sys
+
+    from laplacekit_bayesopt.llm import LoRARegressor, TextEncoder
+
+    monkeypatch.setitem(sys.modules, missing, None)  # makes `import missing` fail
+
+    for make in (TextEncoder, LoRARegressor):
+        with pytest.raises(ImportError, match=r"laplacekit-bayesopt\[llm\]"):
+            make(TINY.format("BertModel"))

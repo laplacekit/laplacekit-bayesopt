@@ -29,6 +29,12 @@ For the Laplace approximation itself, see [laplacekit.org](https://laplacekit.or
 The surrogate takes the place of a BoTorch model, and everything else in the loop stays the same:
 
 ```python
+import torch
+from botorch.acquisition import LogExpectedImprovement
+from botorch.models.transforms.input import Normalize
+from botorch.models.transforms.outcome import Standardize
+from botorch.optim import optimize_acqf
+
 import laplacekit_bayesopt as lkbo
 
 # Load data etc. here

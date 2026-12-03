@@ -84,6 +84,10 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+__version__ = metadata.version("laplacekit-bayesopt")
+"""The installed version."""
+
+
 def health() -> tuple[lk.HealthCheck, ...]:
     """Check for `lk.health()` that BoTorch and GPyTorch are installed, with their versions.
 

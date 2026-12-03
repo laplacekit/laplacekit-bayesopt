@@ -1,6 +1,6 @@
 [project]
 name = "laplacekit-bayesopt"
-version = "1.2.0"
+version = "1.2.1"
 description = "Bayesian optimization with laplacekit: Laplace-approximated neural networks as BoTorch surrogates"
 readme = "README.md"
 authors = [{ name = "Agustinus Kristiadi", email = "agustinus@kristia.de" }]
@@ -33,6 +33,7 @@ laplacekit_bayesopt = "laplacekit_bayesopt:plugin"
 
 [project.urls]
 Homepage = "https://github.com/laplacekit/laplacekit-bayesopt"
+Documentation = "https://bayesopt.laplacekit.org"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14"]

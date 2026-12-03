@@ -27,6 +27,12 @@ For the Laplace approximation itself, see [laplacekit.org](https://laplacekit.or
 The surrogate takes the place of a BoTorch model, and everything else in the loop stays the same:
 
 ```python
+import torch
+from botorch.acquisition import LogExpectedImprovement
+from botorch.models.transforms.input import Normalize
+from botorch.models.transforms.outcome import Standardize
+from botorch.optim import optimize_acqf
+
 import laplacekit_bayesopt as lkbo
 
 # Load data etc. here
@@ -72,14 +78,6 @@ for i in range(3):
     seen.append(pending[ei.argmax()])
 
     print(f"round {i + 1}: best = {y[seen].min():.3f}")
-```
-
-## Development
-
-```bash
-make sync    # uv sync
-make check   # ruff, ty, pytest
-make docs    # the docs site, in docs/_site
 ```
 
 ## Citation

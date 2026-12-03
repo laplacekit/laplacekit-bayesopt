@@ -27,6 +27,7 @@ Needs `pip install "laplacekit-bayesopt[llm]"`.
 
 import contextlib
 import dataclasses
+import importlib
 import math
 import warnings
 from collections.abc import Callable, Generator
@@ -41,6 +42,22 @@ from laplacekit.core import LaplacePosterior
 __all__ = ["LoRAFinetune", "LoRARegressor", "TextEncoder"]
 
 T5CHEM = "GT4SD/multitask-text-and-chemistry-t5-base-augm"
+
+_EXTRA = ("transformers", "peft", "laplacekit_transformers")
+
+
+def _require_extra(who: str) -> None:
+    """Raise an ImportError that says how to install the `llm` extra, if it's missing."""
+
+    for module in _EXTRA:
+        try:
+            importlib.import_module(module)
+        except ImportError as e:
+            raise ImportError(
+                f"{who} needs the llm extra ({module} is missing): "
+                'pip install "laplacekit-bayesopt[llm]"'
+            ) from e
+
 
 Pooling = Literal["mean", "last", "first"]
 
@@ -61,6 +78,9 @@ class TextEncoder(nn.Module):
             `{}` where the text goes (`"The redox potential of {} is"`) or a function.
             `None` tokenizes the texts as they are.
         max_length: Truncate longer texts to this many tokens. `None` keeps them whole.
+
+    Raises:
+        ImportError: The `llm` extra isn't installed.
     """
 
     def __init__(
@@ -71,6 +91,7 @@ class TextEncoder(nn.Module):
         prompt: str | Callable[[str], str] | None = None,
         max_length: int | None = None,
     ) -> None:
+        _require_extra("TextEncoder")
         super().__init__()
 
         from transformers import AutoConfig, AutoModel, AutoTokenizer
@@ -214,6 +235,9 @@ class LoRARegressor(nn.Module):
             named `query` and `value`, `q` and `v`, or `q_proj` and `v_proj`.
         hidden: Units in each of the head's two hidden layers.
         max_length: As in `TextEncoder`.
+
+    Raises:
+        ImportError: The `llm` extra isn't installed.
     """
 
     def __init__(
@@ -229,6 +253,7 @@ class LoRARegressor(nn.Module):
         hidden: int = 100,
         max_length: int | None = None,
     ) -> None:
+        _require_extra("LoRARegressor")
         super().__init__()
 
         from peft import LoraConfig, get_peft_model
@@ -331,6 +356,7 @@ class LoRAFinetune:
             The posterior over the adapters and the head.
         """
 
+        _require_extra("LoRAFinetune")
         net = cast(LoRARegressor, net)
         X, Y = train_X, train_Y
         n = Y.shape[0]

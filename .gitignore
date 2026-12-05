@@ -15,3 +15,9 @@ docs/node_modules/
 docs/quickstart/*_files/
 .venv-docs/
 docs/site_libs/
+
+# IPython's own files in the docs kernels' IPYTHONDIR; only the startup scripts are ours.
+docs/ipython/*
+!docs/ipython/profile_default/
+docs/ipython/profile_default/*
+!docs/ipython/profile_default/startup/

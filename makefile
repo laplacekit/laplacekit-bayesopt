@@ -41,6 +41,9 @@ examples:
 # torch warns about `torch.jit.script` on newer Pythons when linear_operator (through
 # BoTorch) calls it. Not ours, so the docs kernels ignore that one message.
 docs-reference docs docs-serve: export PYTHONWARNINGS = ignore:`torch.jit.script` is not supported:FutureWarning:torch.jit._script
+# The docs kernels run docs/ipython/profile_default/startup/ first, which sets the figures'
+# font to the Inter Display shipped in docs/assets/fonts.
+docs-reference docs docs-serve: export IPYTHONDIR = $(CURDIR)/docs/ipython
 
 docs-reference:
 	$(UV) --group docs python docs/quartodoc_build.py build --config docs/_quarto.yml

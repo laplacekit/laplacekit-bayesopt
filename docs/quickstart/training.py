@@ -44,16 +44,15 @@ test_Y = problem(test_X)
 def make_net():
     return nn.Sequential(
         nn.Linear(6, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 1),
     )
 
 
 trainers = {
     "PosthocMarglik()": PosthocMarglik(),
-    "PosthocMarglik(lr=0.01)": PosthocMarglik(epochs=500, lr=0.01),
     "PosthocMarglik(noise=None)": PosthocMarglik(noise=None),
     "OnlineMarglik()": OnlineMarglik(),
 }
@@ -83,7 +82,6 @@ for name, trainer in trainers.items():
 # %% [markdown]
 # A z-score above one means the surrogate is overconfident, and below one, too cautious.
 # Thirty points are too few for the network to fit Hartmann6 well, and with the default small fixed noise (see below), the surrogates are overconfident.
-# `OnlineMarglik` fits the function best, but it's also the most overconfident.
 # With `noise=None`, the marginal likelihood explains part of the misfit as noise, so the surrogate is too cautious instead.
 #
 # ## Noise
@@ -109,12 +107,12 @@ for name, trainer in trainers.items():
 #
 # Why fixed?
 # With a tuned noise, the marginal likelihood tends to explain part of the outcomes as noise at small $n$.
-# Then, `PosthocMarglik`'s surrogate is too cautious, and `OnlineMarglik` often ends with a network that predicts a constant (9 of 12 fits on Hartmann6 and Branin with 8 or 25 points, against none with the fixed noise).
+# Then, `PosthocMarglik`'s surrogate is too cautious, and `OnlineMarglik` often ends with a network that predicts a constant.
 #
 # ::: {.callout-warning title="Too little uncertainty"}
 # The flip side: if the network fits the function poorly, a small fixed noise makes the surrogate overconfident.
-# On Hartmann6 with 15 to 30 points, the default gave posterior standard deviations 8 to 16 times smaller than the test error, and `PosthocMarglik(noise=1e-2)` gave 3 to 6 times.
-# `PosthocMarglik(subset=lk.subsets.last_layer, noise=None)`, with `import laplacekit as lk`, is worse still: its tuned noise comes out hundreds of times smaller, with standard deviations 12 to 55 times too small.
+# A larger noise, such as `PosthocMarglik(noise=1e-2)`, makes it less so.
+# `PosthocMarglik(subset=lk.subsets.last_layer, noise=None)`, with `import laplacekit as lk`, is worse still: its tuned noise comes out far too small.
 # :::
 #
 # ## Warm starts
@@ -137,4 +135,4 @@ for name, trainer in trainers.items():
 # Sometimes, training ends with a network that predicts the same value everywhere.
 # Often, the learning rate was too large for its inputs (so its units saturated), or a tuned noise (`noise=None`) let the marginal likelihood push it there at small $n$.
 # The acquisition function then gets no signal from the mean, so the surrogate warns.
-# A smaller learning rate, such as `PosthocMarglik(epochs=500, lr=0.01)`, usually avoids it.
+# A smaller learning rate usually avoids it.

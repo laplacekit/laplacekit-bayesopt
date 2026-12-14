@@ -50,9 +50,9 @@ def log_hv_gap(Y):
 def make_net():
     return nn.Sequential(
         nn.Linear(2, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 2),  # one output per objective
     )
 

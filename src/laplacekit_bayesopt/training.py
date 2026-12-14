@@ -108,7 +108,7 @@ class PosthocMarglik:
     from botorch.models.transforms.outcome import Standardize
     from laplacekit_bayesopt import LaplaceBoTorchSurrogate, PosthocMarglik
 
-    trainer = PosthocMarglik(epochs=500, lr=0.01, hessian_approx=lk.DenseGGN())
+    trainer = PosthocMarglik(hessian_approx=lk.DenseGGN())
     model = LaplaceBoTorchSurrogate(
         make_net(),
         train_X,
@@ -139,8 +139,8 @@ class PosthocMarglik:
             `None`).
     """
 
-    epochs: int = 1000
-    lr: float = 0.1
+    epochs: int = 500
+    lr: float = 0.01
     weight_decay: float = 1e-3
     batch_size: int = 10
     subset: Subset = lk.subsets.all
@@ -214,12 +214,10 @@ class OnlineMarglik:
 
     With `noise=None` at small `n`, the marginal likelihood can prefer to explain the
     outcomes as noise: the prior precision grows, the weights shrink to zero, and the
-    network ends up predicting a constant. On Hartmann6 and Branin with 8 or 25 points, that
-    happened in 9 of 12 fits, and in none with the default fixed noise.
-    `LaplaceBoTorchSurrogate` warns when it does.
+    network ends up predicting a constant. `LaplaceBoTorchSurrogate` warns when it does.
 
     ```python
-    trainer = OnlineMarglik(epochs=500, marglik_frequency=25)
+    trainer = OnlineMarglik(marglik_frequency=25)
     model = LaplaceBoTorchSurrogate(make_net(), train_X, train_Y, trainer=trainer)
     ```
 
@@ -240,8 +238,8 @@ class OnlineMarglik:
         ValueError: An option is not positive (`noise` may be `None`).
     """
 
-    epochs: int = 1000
-    lr: float = 0.1
+    epochs: int = 500
+    lr: float = 0.01
     marglik_frequency: int = 50
     batch_size: int = 10
     prior: type[_BuiltinPrior] | _BuiltinPrior = lk.priors.Layerwise

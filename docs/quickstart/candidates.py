@@ -49,9 +49,9 @@ class Net(nn.Module):
         super().__init__()
         self.mlp = nn.Sequential(
             nn.Linear(24, 50),
-            nn.Tanh(),
+            nn.ReLU(),
             nn.Linear(50, 50),
-            nn.Tanh(),
+            nn.ReLU(),
             nn.Linear(50, 1),
         )
 

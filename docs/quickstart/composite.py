@@ -48,9 +48,9 @@ train_Y = outcomes(train_X)
 def make_net():
     return nn.Sequential(
         nn.Linear(5, 20),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(20, 20),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(20, 3),  # one output per outcome
     )
 

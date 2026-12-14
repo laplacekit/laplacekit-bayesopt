@@ -29,10 +29,8 @@ from laplacekit_bayesopt.training import PosthocMarglik, Trainer
 __all__ = ["LaplaceDiscreteSurrogate", "Prediction"]
 
 
-_DEFAULT_TRAINER = PosthocMarglik(epochs=500, lr=0.01)
-"""The trainer of a network without its own `default_trainer`. A smaller learning rate than
-`PosthocMarglik`'s default keeps the units of a network on wide inputs (embeddings of a
-language model, say) out of saturation."""
+_DEFAULT_TRAINER = PosthocMarglik()
+"""The trainer of a network without its own `default_trainer`."""
 
 
 @runtime_checkable
@@ -68,7 +66,7 @@ class LaplaceDiscreteSurrogate:
             or a tensor `[n, d]` of features.
         y: The outcomes, `[n]` or `[n, m]`, as a tensor, a NumPy array or a list.
         trainer: Trains the network and fits the Laplace approximation. `None` takes the
-            network's `default_trainer`, or `PosthocMarglik(epochs=500, lr=0.01)`.
+            network's `default_trainer`, or `PosthocMarglik()`.
         noise: The noise variance of `y`, in its units, if known: one value for every
             outcome, so the outcomes must have the same spread. `None` leaves it to the
             trainer, which fixes it at `1e-3` times the variance of `y` by default.
@@ -242,9 +240,8 @@ def _warn_if_constant(
             "space the network "
             "was trained in), and acquisition functions get no signal from its mean. A "
             "learning rate too large for the network's inputs often does this (its units "
-            "saturate or die), as does a tuned noise (noise=None) at small n. A smaller lr, "
-            "such as "
-            "PosthocMarglik(lr=0.01), usually avoids it.",
+            "saturate or die), as does a tuned noise (noise=None) at small n. A smaller lr "
+            "usually avoids it.",
             UserWarning,
             stacklevel=3,
         )

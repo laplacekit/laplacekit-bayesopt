@@ -15,16 +15,14 @@ def test_trainers_are_trainers():
     assert isinstance(OnlineMarglik(), Trainer)
 
 
-def test_defaults_follow_laplace_bayesopt():
-    assert PosthocMarglik() == PosthocMarglik(epochs=1000, lr=0.1, weight_decay=1e-3, batch_size=10)
+def test_defaults():
+    assert PosthocMarglik() == PosthocMarglik(epochs=500, lr=0.01, weight_decay=1e-3, batch_size=10)
+    assert OnlineMarglik() == OnlineMarglik(
+        epochs=500, lr=0.01, marglik_frequency=50, batch_size=10
+    )
     assert PosthocMarglik().subset is lk.subsets.all
     assert (
         PosthocMarglik().hessian_approx == lk.KFAC() and OnlineMarglik().hessian_approx == lk.KFAC()
-    )
-    assert (
-        OnlineMarglik().epochs == 1000
-        and OnlineMarglik().marglik_frequency == 50
-        and OnlineMarglik().batch_size == 10
     )
 
 

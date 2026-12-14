@@ -37,9 +37,9 @@ train_Y = problem(train_X).unsqueeze(-1)
 def make_net():
     return nn.Sequential(
         nn.Linear(2, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 1),
     )
 

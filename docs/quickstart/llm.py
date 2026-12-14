@@ -98,9 +98,9 @@ print(features.shape)
 def make_net():
     return nn.Sequential(
         nn.Linear(encoder.dim, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 50),
-        nn.Tanh(),
+        nn.ReLU(),
         nn.Linear(50, 1),
     )
 
